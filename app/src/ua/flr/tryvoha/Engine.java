@@ -215,6 +215,7 @@ final class Engine {
     private static String title(Core.Event e) {
         String what = e.kind.isEmpty() ? "Загроза" : e.kind;
         if (e.fast()) return what.toUpperCase() + ": " + e.where;
+        if (e.where.equals("область")) return "В області: " + what.toLowerCase();
         return (e.level == Core.NEAR ? "Біля тебе: " : e.level == Core.CITY ? "Місто: " : "Область: ") + e.where + " (" + what.toLowerCase() + ")";
     }
 
