@@ -45,7 +45,7 @@ summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var
 <p class="mut">Доповнює сирену й офіційні тривоги, не замінює їх. Канали помиляються і запізнюються. Відбій показую тільки з офіційних даних.</p>
 
 <h2>Що пишуть</h2>
-<ul id="ev"></ul><p class="mut" id="noev">За останні три години про загрози Дніпру й області не писали.</p>
+<ul id="ev"></ul><p class="mut" id="noev"></p>
 
 <h2>Джерела</h2>
 <ul id="src"></ul>
@@ -78,7 +78,7 @@ function draw(){
   const lost=run?(d.lost||(stale?'остання перевірка о '+hm(d.checked):'')):'';
   $('lost').hidden=!lost;$('lostt').textContent=lost?lost[0].toUpperCase()+lost.slice(1)+'. Покладайся на сирену.':'';
   $('now').className=run?'l'+d.level:'';
-  $('t').textContent=!run?'Спостереження вимкнено':d.title||(d.checked?'У каналах про Дніпро тихо':'Підключаюсь…');
+  $('t').textContent=!run?'Спостереження вимкнено':d.title||(lost?'Що пишуть канали, невідомо':d.checked?'У каналах про Дніпро тихо':'Підключаюсь…');
   $('s').textContent=!run?'Поки його не ввімкнути, попереджень не буде.':d.title?d.sources+', '+ago(d.at,n):d.checked?'Перевірено о '+hm(d.checked):'';
   const o=d.official;$('off').hidden=!run;
   $('off').className=!o?'':o.active?(o.level||'on'):'no';
@@ -87,7 +87,7 @@ function draw(){
   $('fixn').hidden=d.notif;$('fixb').hidden=d.battery;$('fixv').hidden=d.volume>0;
   $('ev').replaceChildren(...d.events.map(e=>{const l=el('li',null,'l'+e.level+(e.old?' old':'')),b=el('div');
     b.append(el('b',e.where+(e.kind?' · '+e.kind.toLowerCase():'')));const a=el('a',e.src);a.href=e.link;a.className='mut';b.append(a);if(e.old)b.append(el('span',', до відбою','mut'));l.append(el('time',hm(e.at)),b);return l}));
-  $('noev').hidden=d.events.length>0||!run;
+  $('noev').hidden=d.events.length>0;$('noev').textContent=run?'За останні три години про загрози Дніпру й області не писали.':'Стрічка зʼявиться, коли ввімкнеш спостереження.';
   $('src').replaceChildren(...d.src.map(s=>{const bad=run&&n-s.ok>18e4&&(s.ok||s.err),l=el('li',null,bad?'bad':'');
     const a=s.link?el('a',s.name):el('span',s.name);if(s.link)a.href=s.link;
     l.append(a,el('span',bad?'мовчить'+(s.ok?' з '+hm(s.ok):'')+(s.err?' ('+s.err+')':''):!s.ok?'чекаю':s.post?'останній пост '+ago(s.post,n):'відповідає'));return l}));

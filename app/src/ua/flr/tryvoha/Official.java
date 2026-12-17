@@ -19,10 +19,13 @@ final class Official {
     static final String[] URLS = {"https://siren.pp.ua/api/v3/alerts", "https://vadimklimenko.com/map/statuses.json",
             "https://api.alerts.in.ua/v1/alerts/active.json"};
 
-    static Official parse(int src, String body, long now) throws Exception {
+    /** @param modified заголовок Last-Modified або 0 */
+    static Official parse(int src, String body, long modified, long now) throws Exception {
         Official o = new Official();
-        // Якщо в усій країні нічого не змінювалося три години, це не тиша, а зависле джерело.
-        if (src != 2 && now - newest(body, now) > 180 * Core.MIN) throw new Exception("дані застигли");
+        // Зависле джерело відповідає бадьоро, але старим. Klymenko оновлює файл щохвилини, а в siren видно тільки
+        // початок чинних тривог, тому там чекаємо добу: стільки без жодної нової тривоги в країні не буває.
+        if (src == 1 && modified > 0 && now - modified > 5 * Core.MIN) throw new Exception("дані застигли");
+        if (src == 0 && now - newest(body, now) > 24 * 60 * Core.MIN) throw new Exception("дані застигли");
         if (src == 0) siren(o, new JSONArray(body));
         else if (src == 1) klymenko(o, new JSONObject(body));
         else alerts(o, new JSONObject(body));

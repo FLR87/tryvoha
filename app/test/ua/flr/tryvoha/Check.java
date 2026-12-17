@@ -101,16 +101,16 @@ public class Check {
 
         // Офіційне
         String S = "[{\"regionId\":\"44\",\"lastUpdate\":\"2026-12-17T19:15:40Z\",\"activeAlerts\":[{\"regionId\":\"44\",\"type\":\"AIR\",\"lastUpdate\":\"2026-12-17T19:15:39Z\",\"activeAlertLevels\":[{\"alertLevel\":\"Yellow\",\"createdAt\":\"2026-12-17T19:15:40.212996Z\"}]}]}]";
-        Official o = Official.parse(0, S, T);
+        Official o = Official.parse(0, S, 0, T);
         is("siren", o.active + o.level + o.since, "trueyellow" + Instant.parse("2026-12-17T19:15:40.212Z").toEpochMilli());
-        is("siren інший район", Official.parse(0, S.replace("\"44\"", "\"43\""), T).active, false);
-        is("siren обстріл", Official.parse(0, S.replace("AIR", "ARTILLERY"), T).active, false);
+        is("siren інший район", Official.parse(0, S.replace("\"44\"", "\"43\""), 0, T).active, false);
+        is("siren обстріл", Official.parse(0, S.replace("AIR", "ARTILLERY"), 0, T).active, false);
         String K = "{\"states\":{\"Дніпропетровська область\":{\"enabled\":false,\"alert_level\":null,\"districts\":{\"Дніпровський район\":{\"enabled\":true,\"enabled_at\":\"2026-12-17T19:15:40.212Z\",\"alert_level\":\"red\"}}}}}";
-        o = Official.parse(1, K, T);
+        o = Official.parse(1, K, T, T);
         is("klymenko", o.active + o.level, "truered");
-        is("klymenko відбій", Official.parse(1, K.replace("true", "false"), T).active, false);
-        try { Official.parse(1, K, T + 300 * Core.MIN); is("зависле джерело", "прийнято", "відкинуто"); } catch (Exception ok) { }
-        o = Official.parse(2, "{\"alerts\":[{\"location_title\":\"Дніпровський район\",\"alert_type\":\"air_raid\",\"finished_at\":null,\"started_at\":\"2026-12-17T19:15:40.000Z\"}]}", T);
+        is("klymenko відбій", Official.parse(1, K.replace("true", "false"), 0, T).active, false);
+        try { Official.parse(1, K, T, T + 6 * Core.MIN); is("зависле джерело", "прийнято", "відкинуто"); } catch (Exception ok) { }
+        o = Official.parse(2, "{\"alerts\":[{\"location_title\":\"Дніпровський район\",\"alert_type\":\"air_raid\",\"finished_at\":null,\"started_at\":\"2026-12-17T19:15:40.000Z\"}]}", 0, T);
         is("alerts.in.ua", o.active, true);
 
         System.out.println(bad == 0 ? "Усі тести пройшли" : "Помилок: " + bad);
@@ -135,7 +135,7 @@ public class Check {
         } catch (Exception e) { System.out.println(s + ": НЕ ПРАЦЮЄ " + e); }
         for (int i = 0; i < 2; i++) try {
             String b = get(Official.URLS[i]);
-            Official o = Official.parse(i, b, now);
+            Official o = Official.parse(i, b, 0, now);
             System.out.println(Official.NAMES[i] + ": тривога " + o.active + " " + o.level + ", найсвіжіша зміна " + (now - Official.newest(b, now)) / Core.MIN + " хв тому");
         } catch (Exception e) { System.out.println(Official.NAMES[i] + ": НЕ ПРАЦЮЄ " + e); }
     }

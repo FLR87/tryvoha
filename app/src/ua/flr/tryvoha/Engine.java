@@ -58,7 +58,9 @@ final class Engine {
 
     // ---- Завантаження ----
 
-    private static String get(String url, String token) throws IOException {
+    private static String get(String url, String token) throws IOException { return get(url, token, new long[1]); }
+
+    private static String get(String url, String token, long[] modified) throws IOException {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(8000);
         h.setReadTimeout(8000);
@@ -68,6 +70,7 @@ final class Engine {
         try {
             int code = h.getResponseCode();
             if (code != 200) throw new IOException("відповідь " + code);
+            modified[0] = h.getLastModified();
             try (InputStream in = h.getInputStream()) {
                 ByteArrayOutputStream o = new ByteArrayOutputStream();
                 byte[] buf = new byte[8192];
@@ -99,9 +102,10 @@ final class Engine {
     }
 
     private static void source(int i, String token) throws Exception {
-        String body = get(Official.URLS[i], i == 2 ? token : null);
+        long[] mod = new long[1];
+        String body = get(Official.URLS[i], i == 2 ? token : null, mod);
         long now = System.currentTimeMillis();
-        Official o = Official.parse(i, body, now);
+        Official o = Official.parse(i, body, mod[0], now);
         synchronized (Engine.class) { official[i] = o; off[i] = now; ok[3 + i] = now; err[3 + i] = null; }
     }
 
@@ -175,7 +179,7 @@ final class Engine {
             ed.putBoolean("offOn", true).putBoolean("offRed", red);
             if (red && !wasRed && now - bell.rang > 8 * Core.MIN) {
                 bell.rang = now;
-                show(c, CITY, "Червоний рівень у Дніпровському районі", "Офіційна тривога: ракети або масована атака дронів.", now);
+                show(c, CITY, "Червоний рівень у Дніпровському районі", "За офіційними даними.", now);
             }
         } else if (o != null && was && ++clears >= 2) { // двічі поспіль, щоб одна крива відповідь не дала хибного відбою
             ed.putBoolean("offOn", false).putBoolean("offRed", false).putLong("clear", now);
@@ -202,6 +206,7 @@ final class Engine {
             c.getSystemService(NotificationManager.class).cancel(LOST_QUIET);
             p.edit().putBoolean("lostSaid", false).apply();
         }
+        if (started == 0 || !enabled(c)) return 60_000; // службу вимкнули посеред кола
         checked = now;
         c.getSystemService(NotificationManager.class).notify(STATE, state(c));
         return (o != null && o.active) || was || cur.level > 0 ? 30_000 : 60_000;
