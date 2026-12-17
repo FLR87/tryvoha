@@ -170,17 +170,14 @@ final class Engine {
         Core.Bell bell = new Core.Bell();
         bell.rang = p.getLong("rang", 0); bell.seen = p.getLong("seen", 0);
         bell.fastSeen = p.getLong("fastSeen", 0); bell.city = p.getLong("city", 0);
+        bell.fastCity = p.getLong("fastCity", 0);
 
         Official o = merged();
-        boolean was = p.getBoolean("offOn", false), wasRed = p.getBoolean("offRed", false);
+        boolean was = p.getBoolean("offOn", false), wasRed = p.getBoolean("offRed", false), red = false;
         if (o != null && o.active) {
             clears = 0;
-            boolean red = o.level.equals("red");
+            red = o.level.equals("red");
             ed.putBoolean("offOn", true).putBoolean("offRed", red);
-            if (red && !wasRed && now - bell.rang > 8 * Core.MIN) {
-                bell.rang = now;
-                show(c, CITY, "Червоний рівень у Дніпровському районі", "За офіційними даними.", now);
-            }
         } else if (o != null && was && ++clears >= 2) { // двічі поспіль, щоб одна крива відповідь не дала хибного відбою
             ed.putBoolean("offOn", false).putBoolean("offRed", false).putLong("clear", now);
             show(c, CLEAR, "Відбій у Дніпровському районі", "За офіційними даними, " + hm(now) + ".", now);
@@ -190,10 +187,13 @@ final class Engine {
         cur = Core.now(new ArrayList<>(events.values()), now, p.getLong("clear", 0));
         int ring = bell.ring(cur, now);
         if (ring > 0) {
-            Core.Event e = cur.top;
-            show(c, ring == Core.NEAR ? LOUD : CITY, title(), Core.times(cur.sources) + ", останній пост о " + hm(e.at), e.at);
+            Core.Event e = bell.hit;
+            show(c, ring == Core.NEAR ? LOUD : CITY, title(e), Core.times(bell.sources) + ", останній пост о " + hm(e.at), e.at);
+        } else if (red && !wasRed) {
+            bell.rang = now;
+            show(c, CITY, "Червоний рівень у Дніпровському районі", "Офіційно." + (cur.top == null ? "" : " У каналах: " + title(cur.top) + "."), now);
         }
-        p.edit().putLong("rang", bell.rang).putLong("seen", bell.seen).putLong("fastSeen", bell.fastSeen).putLong("city", bell.city).apply();
+        p.edit().putLong("rang", bell.rang).putLong("seen", bell.seen).putLong("fastSeen", bell.fastSeen).putLong("city", bell.city).putLong("fastCity", bell.fastCity).apply();
 
         String lost = lost(now);
         boolean said = p.getBoolean("lostSaid", false);
@@ -212,12 +212,14 @@ final class Engine {
         return (o != null && o.active) || was || cur.level > 0 ? 30_000 : 60_000;
     }
 
-    private static String title() {
-        Core.Event e = cur.top;
+    private static String title(Core.Event e) {
         String what = e.kind.isEmpty() ? "Загроза" : e.kind;
         if (e.fast()) return what.toUpperCase() + ": " + e.where;
-        return (cur.level == Core.NEAR ? "Біля тебе: " : cur.level == Core.CITY ? "Місто: " : "Область: ") + e.where + " (" + what.toLowerCase() + ")";
+        return (e.level == Core.NEAR ? "Біля тебе: " : e.level == Core.CITY ? "Місто: " : "Область: ") + e.where + " (" + what.toLowerCase() + ")";
     }
+
+    /** Балістика, яку на екрані затулив дрон поруч. */
+    private static String also() { return cur.fast == null || cur.fast == cur.top || cur.top.fast() ? "" : "Ще " + title(cur.fast) + ". "; }
 
     private static String link(Core.Event e) { return "https://t.me/" + e.src + "/" + e.id; }
     private static String cap(String s) { return s.substring(0, 1).toUpperCase() + s.substring(1); }
@@ -252,8 +254,8 @@ final class Engine {
                 : "Офіційно: " + (o.level.equals("red") ? "червона " : o.level.equals("yellow") ? "жовта " : "") + "тривога в районі" + (o.since > 0 ? " з " + hm(o.since) : "");
         if (!lost.isEmpty()) { title = "ЗВʼЯЗОК УТРАЧЕНО"; text = cap(lost) + ". Покладайся на сирену."; }
         else {
-            title = checked == 0 ? "Підключаюсь…" : cur.top == null ? "У каналах про Дніпро тихо" : title();
-            text = (cur.top == null ? "" : Core.times(cur.sources) + " о " + hm(cur.top.at) + ". ") + of + (checked == 0 ? "" : ". Перевірено " + hm(checked));
+            title = checked == 0 ? "Підключаюсь…" : cur.top == null ? "У каналах про Дніпро тихо" : title(cur.top);
+            text = also() + (cur.top == null ? "" : Core.times(cur.sources) + " о " + hm(cur.top.at) + ". ") + of + (checked == 0 ? "" : ". Перевірено " + hm(checked));
         }
         return new Notification.Builder(c, "state").setSmallIcon(R.drawable.n)
                 .setColor(!lost.isEmpty() || cur.level >= Core.CITY ? 0xffff5a3c : 0xff7fb8a4)
@@ -310,7 +312,7 @@ final class Engine {
         long now = System.currentTimeMillis(), clear = prefs(c).getLong("clear", 0);
         JSONObject j = new JSONObject().put("now", now).put("checked", checked).put("running", started > 0)
                 .put("enabled", enabled(c)).put("lost", started == 0 ? "" : lost(now)).put("level", cur.level).put("token", !token(c).isEmpty());
-        if (cur.top != null) j.put("title", title()).put("sources", Core.times(cur.sources)).put("at", cur.top.at);
+        if (cur.top != null) j.put("title", title(cur.top)).put("also", also()).put("sources", Core.times(cur.sources)).put("at", cur.top.at);
         Official o = merged();
         if (o != null) j.put("official", new JSONObject().put("active", o.active).put("level", o.level).put("since", o.since));
         JSONArray src = new JSONArray();

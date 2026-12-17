@@ -79,7 +79,7 @@ function draw(){
   $('lost').hidden=!lost;$('lostt').textContent=lost?lost[0].toUpperCase()+lost.slice(1)+'. Покладайся на сирену.':'';
   $('now').className=run?'l'+d.level:'';
   $('t').textContent=!run?'Спостереження вимкнено':d.title||(lost?'Що пишуть канали, невідомо':d.checked?'У каналах про Дніпро тихо':'Підключаюсь…');
-  $('s').textContent=!run?'Поки його не ввімкнути, попереджень не буде.':d.title?d.sources+', '+ago(d.at,n):d.checked?'Перевірено о '+hm(d.checked):'';
+  $('s').textContent=!run?'Поки його не ввімкнути, попереджень не буде.':d.title?(d.also||'')+d.sources+', '+ago(d.at,n):d.checked?'Перевірено о '+hm(d.checked):'';
   const o=d.official;$('off').hidden=!run;
   $('off').className=!o?'':o.active?(o.level||'on'):'no';
   $('o').textContent=!o?'Офіційних даних ще немає':!o.active?'Офіційно: тривоги в Дніпровському районі немає':'Офіційно: '+({red:'червона ',yellow:'жовта '}[o.level]||'')+'тривога в Дніпровському районі'+(o.since?' з '+hm(o.since):'');

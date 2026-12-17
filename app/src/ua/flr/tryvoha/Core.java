@@ -152,47 +152,69 @@ final class Core {
 
     // ---- Стан ----
 
-    static final class Now { int level; Event top; int sources; }
+    /** top: найсерйозніше зараз. fast: балістика чи ракета, навіть якщо поруч кружляє дрон і top саме він. */
+    static final class Now { int level, sources, fastSources; Event top, fast; }
 
     static long ttl(Event e) { return (e.level == OBLAST ? 20 : e.fast() ? 12 : 10) * MIN; }
 
     /** @param clear час останнього офіційного відбою: старіші за нього пости вже не рахуються */
     static Now now(List<Event> all, long now, long clear) {
         Now n = new Now();
-        for (Event e : all) {
-            if (now - e.at > ttl(e) || e.at < clear - 2 * MIN) continue;
-            if (n.top == null || e.level > n.level || (e.level == n.level && (rank(e) > rank(n.top) || rank(e) == rank(n.top) && e.at > n.top.at))) { n.top = e; n.level = e.level; }
+        List<Event> live = new ArrayList<>();
+        for (Event e : all) if (now - e.at <= ttl(e) && e.at >= clear - 2 * MIN) live.add(e);
+        for (Event e : live) {
+            if (better(e, n.top)) n.top = e;
+            if (e.fast() && e.level >= CITY && better(e, n.fast)) n.fast = e;
         }
         if (n.top == null) return n;
-        Set<String> src = new HashSet<>();
-        for (Event e : all)
-            if (now - e.at <= ttl(e) && e.at >= clear - 2 * MIN && e.level >= Math.min(CITY, n.level) && e.fast() == n.top.fast()) src.add(e.src);
-        n.sources = src.size();
+        n.level = n.top.level;
+        n.sources = sources(live, n.top);
+        if (n.fast != null) n.fastSources = sources(live, n.fast);
         return n;
+    }
+
+    private static boolean better(Event e, Event t) {
+        if (t == null || e.level != t.level) return t == null || e.level > t.level;
+        return rank(e) != rank(t) ? rank(e) > rank(t) : e.at > t.at;
+    }
+
+    private static int sources(List<Event> live, Event top) {
+        Set<String> src = new HashSet<>();
+        for (Event e : live) if (e.level >= Math.min(CITY, top.level) && e.fast() == top.fast()) src.add(e.src);
+        return src.size();
     }
 
     private static int rank(Event e) { return e.fast() ? 1 : 0; }
 
     /** Коли востаннє дзвонили й коли востаннє була загроза. Щоб не тарабанити на кожен пост про той самий дрон. */
     static final class Bell {
-        long rang, seen, fastSeen, city;
+        long rang, seen, fastSeen, fastCity, city;
+        /** Про що саме дзвонимо. */
+        Event hit; int sources;
 
-        /** Повертає 3 гучно, 2 звичайний звук, 0 мовчки. */
+        /** Повертає 3 гучно, 2 звичайний звук, 0 мовчки. Балістику рахуємо окремо: дрон над містом не має її заглушити. */
         int ring(Now n, long now) {
             int r = 0;
-            if (n.level == NEAR) {
-                boolean fast = n.top.fast();
-                long last = fast ? fastSeen : seen;
-                // Після тиші у 8 хвилин це новий захід. Якщо кружляє без перерви, нагадуємо раз на 20 хвилин.
-                if (n.top.at > last + 8 * MIN || (n.top.at > last && now - rang > 20 * MIN)) r = NEAR;
-                if (fast) fastSeen = Math.max(fastSeen, n.top.at); else seen = Math.max(seen, n.top.at);
-            } else if (n.level == CITY) {
-                if (n.top.at > city + 12 * MIN && now - rang > 8 * MIN) r = CITY;
+            hit = null;
+            Event f = n.fast, t = n.top;
+            if (f != null) {
+                if (f.level == NEAR && again(f, fastSeen, now)) r = NEAR;
+                else if (f.level == CITY && f.at > Math.max(fastCity, fastSeen) + 8 * MIN) r = CITY;
+                if (f.level == NEAR) fastSeen = Math.max(fastSeen, f.at); else fastCity = Math.max(fastCity, f.at);
+                if (r > 0) { hit = f; sources = n.fastSources; }
             }
-            if (n.level >= CITY) city = Math.max(city, n.top.at);
+            if (t != null && !t.fast() && t.level == NEAR) {
+                if (again(t, seen, now) && r < NEAR) { r = NEAR; hit = t; sources = n.sources; }
+                seen = Math.max(seen, t.at);
+            }
+            if (t != null && !t.fast() && t.level == CITY && t.at > city + 12 * MIN && now - rang > 8 * MIN && r == 0) { r = CITY; hit = t; sources = n.sources; }
+            if (t != null && !t.fast() && t.level >= CITY) city = Math.max(city, t.at);
             if (r > 0) rang = now;
             return r;
         }
+
+        /** Після тиші у 8 хвилин це новий захід. Якщо триває без перерви, нагадуємо раз на 20 хвилин. */
+        private boolean again(Event e, long last, long now) { return e.at > last + 8 * MIN || (e.at > last && now - rang > 20 * MIN); }
     }
 
     static final Set<String> DEFAULT_MINE = new HashSet<>();

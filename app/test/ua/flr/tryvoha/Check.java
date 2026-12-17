@@ -95,6 +95,14 @@ public class Check {
         m.add(ev(M, "мопед на калинову", T + 15 * Core.MIN));
         is("новий захід", b.ring(Core.now(m, T + 15 * Core.MIN, 0), T + 15 * Core.MIN), 3);
 
+        // Загроза з Криму, коли поруч кружляє дрон
+        m.add(ev(P, "☄️ Загроза застосування балістичного озброєння з півдня.", T + 16 * Core.MIN));
+        is("балістика не губиться за дроном", b.ring(Core.now(m, T + 16 * Core.MIN, 0), T + 16 * Core.MIN) + b.hit.where, "2з півдня");
+        m.add(ev(A, "Балістика з Криму 🟪", T + 17 * Core.MIN));
+        is("та сама балістика мовчки", b.ring(Core.now(m, T + 17 * Core.MIN, 0), T + 17 * Core.MIN), 0);
+        m.add(ev(M, "❗️ балістика на Дніпро.", T + 18 * Core.MIN));
+        is("полетіла на Дніпро: гучно", b.ring(Core.now(m, T + 18 * Core.MIN, 0), T + 18 * Core.MIN), 3);
+
         // Свій набір місць
         Core.Post q = new Core.Post(); q.text = "мопед на калинову"; q.at = T;
         is("вимкнене місце", Core.parse(M, q, new HashSet<>()).level, 2);
