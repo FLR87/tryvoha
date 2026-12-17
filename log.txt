@@ -1,0 +1,25 @@
+kpszsu 200 https://t.me/s/kpszsu Повітряні Сили ЗС України / Air Force of the Armed Forces of Ukraine
+kpszsu 800 постів 2026-12-14T19:08:24+00:00 … 2026-12-17T21:39:02+00:00
+dnipro_alerts 200 https://t.me/s/dnipro_alerts Дніпро Alerts 🚀 🚨
+dnipro_alerts 800 постів 2026-12-12T01:32:04+00:00 … 2026-12-17T21:43:12+00:00
+dnipromonitor 200 https://t.me/s/dnipromonitor Дніпро Головний 🇺🇦
+dnipromonitor 798 постів 2026-12-10T21:36:45+00:00 … 2026-12-17T21:45:35+00:00
+air_alert_ua 200 https://t.me/s/air_alert_ua Повітряна Тривога
+air_alert_ua 800 постів 2026-09-06T00:54:56+00:00 … 2026-11-19T11:33:36+00:00
+https://vadimklimenko.com/map/statuses.json 200 20260
+https://emapa.fra1.cdn.digitaloceanspaces.com/statuses.json помилка <urlopen error [Errno -2] Name or service not known>
+https://ubilling.net.ua/aerialalerts/ 200 4128
+https://siren.pp.ua/api/v3/alerts 200 18794
+https://alerts.com.ua/api/states 200 2968
+after kpszsu -5 200 43055 [-4, -3, -2, -1, 0]
+after kpszsu 0 200 19787 []
+after kpszsu 50 200 19742 []
+after dnipro_alerts -5 200 59430 [-4, -3, -2, -1, 0, 1, 2, 3, 4]
+after dnipro_alerts 0 200 37526 [1, 2, 3, 4]
+after dnipro_alerts 50 200 20514 []
+after dnipromonitor -5 200 51383 [-4, -3, -2, -1, 0, 1, 2]
+after dnipromonitor 0 200 29119 [1, 2]
+after dnipromonitor 50 200 20070 []
+after air_alert_ua -5 200 51259 [-4, -3, -2, -1, 0]
+after air_alert_ua 0 200 19396 []
+after air_alert_ua 50 200 19347 []
