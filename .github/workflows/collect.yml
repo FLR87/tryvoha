@@ -1,0 +1,26 @@
+name: Зібрати приклади постів
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [tools/collect.py, .github/workflows/collect.yml]
+permissions:
+  contents: write
+concurrency:
+  group: collect
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/collect.py 40
+      - name: Зберегти в гілку samples
+        if: always()
+        run: |
+          cd out
+          git init -q -b samples
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "Приклади постів"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" samples
