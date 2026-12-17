@@ -1,0 +1,142 @@
+package ua.flr.tryvoha;
+
+import java.io.InputStream;
+import java.net.URL;
+import java.net.URLConnection;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+
+/** Без аргументів: тести на справжніх постах. З аргументом live: перевірка живих джерел. */
+public class Check {
+    static int bad;
+    static void is(String what, Object a, Object b) { if (!String.valueOf(a).equals(String.valueOf(b))) { bad++; System.out.println("ПОМИЛКА " + what + ": " + a + ", а треба " + b); } }
+
+    static final long T = Instant.parse("2026-12-17T20:00:00Z").toEpochMilli();
+    static Core.Event ev(String src, String text, long at) {
+        Core.Post p = new Core.Post(); p.id = at; p.at = at; p.text = text;
+        return Core.parse(src, p, Core.DEFAULT_MINE);
+    }
+    static void post(String src, String text, String want) {
+        Core.Event e = ev(src, text, T);
+        is(text.replace('\n', '/'), e == null ? "-" : e.level + " " + e.kind + " | " + e.where, want);
+    }
+
+    public static void main(String[] a) throws Exception {
+        if (a.length > 0) { live(); return; }
+        String P = Core.PVO, A = Core.ALERTS, M = Core.MONITOR, TAIL = "\n\n \nℹ️ Alerts Live • 🤙 Зворотний зв’язок";
+        // Балістика
+        post(P, "☄️ Загроза застосування балістичного озброєння з таганрогу.", "3 Балістика | з Таганрога");
+        post(P, "🚀Балістика курсом на Дніпро.", "3 Балістика | Дніпро");
+        post(P, "🚀Ще ракета на Дніпро", "3 Ракета | Дніпро");
+        post(P, "☄️ Загроза застосування балістичного озброєння з півдня.", "2 Балістика | з півдня");
+        post(P, "☄️ Загроза застосування балістичного озброєння з півночі.", "1 Балістика | з півночі");
+        post(P, "🚀Балістична ракета на Київ", "-");
+        post(P, "📢 Відбій загрози застосування  балістичного озброєння.", "-");
+        post(A, "Підтверджено. Азимут виходу - м. Дніпро. Ми червоні. Негайно в укриття🟥️" + TAIL, "3 Балістика | Дніпро");
+        post(A, "+ ще виходи. Перебувати в укритті. Напрямок виходу за даними розвідки - Дніпро + область 🟥️" + TAIL, "3 Балістика | Дніпро");
+        post(A, "Бути в укритті. Це ще не все 🟥️ Є ще цілі" + TAIL, "2  | Дніпро");
+        post(A, "ББ з Криму, область фіолетовий 🟪." + TAIL, "2 Балістика | область");
+        post(M, "💥 вибухи, це балістика з Таганрогу.\n\nЩе летить!", "3 Балістика | з Таганрога");
+        post(M, "❗️ на Дніпро балістика !!", "3 Балістика | Дніпро");
+        post(M, "❗️ тривога через балістику зі Смоленська.\n\nЗагроза для Києва.\n\nНе для нас.", "-");
+        post(M, "ℹ️ по Дніпру кинули від х5 балістичних ракет Іскандер-М з Таганрогу.", "-");
+        post(A, "Кривий Ріг червоний 🟥\nДекілька крилатих ракет в районі Софіївки, курс північний" + TAIL, "1 Ракета | Кривий Ріг");
+        // Мій район
+        post(M, "⚠️ мопед на калинову/янтарну", "3 Дрон | Калинова, Янтарна");
+        post(M, "⚠️ мопед далі курсом на Лівобережний-3.\n\nСектор Караван.", "3 Дрон | Лівобережний, Караван");
+        post(M, "Мопед на Північний —> Самарівка —> Підгородне.", "3 Дрон | Самарівка, Північний");
+        post(A, "Реактивний у напрямку Ігрень/Лівобережжя Дніпра 🟥" + TAIL, "3 Реактивний дрон | лівий берег");
+        post(A, "Лівий берег" + TAIL, "3  | лівий берег");
+        // Місто
+        post(M, "Мопед над ЮМЗ —> курс на петровського/вокзал", "2 Дрон | ЮМЗ, Петровського, Вокзал");
+        post(A, "Заходить на місто через Тополя." + TAIL, "2  | Тополя");
+        post(A, "Від Придніпровськ напрямок на Перемогу/Сокіл" + TAIL, "2  | Перемога, Сокіл");
+        post(A, "Дніпро помаранчевий 🟧\nНа бандероль з Нікополя, у бік міста, через Солоне" + TAIL, "2 Бандероль | Дніпро");
+        post(A, "Кружляє містом" + TAIL, "2  | Дніпро");
+        post(P, "🏍 Дніпропетровщина: Реактивні БпЛА повз Синельникове, курсом на Дніпро.", "2 Реактивний дрон | Дніпро");
+        // Область
+        post(A, "Синельникове червоний 🟥 реактивний  у напрямку міста" + TAIL, "1 Реактивний дрон | Синельникове");
+        post(A, "Павлоград червоний 🟥" + TAIL, "1  | Павлоград");
+        post(P, "💣 КАБи на Дніпропетровщину!", "1 КАБ | область");
+        // Не загроза: затишшя, робота ППО, влучання, звіти
+        post(M, "💥 мопед догнали.\n\nМінус.\n\nЯк ви?", "-");
+        post(M, "💥 почули, це був мопед над Придніком.\n\nДніпром чисто.", "-");
+        post(M, "⚠️ жовта тривога на мопед на Солоне.\n\nБез загроз Дніпру зараз.", "-");
+        post(M, "❗️Наслідки атаки на Дніпро.\n\nГорять автомобілі на парковці", "-");
+        post(A, "Дніпро жовтіємо 🟨️️\nМінус турба" + TAIL, "-");
+        post(A, "Дніпро поки без загроз." + TAIL, "-");
+        post(P, "🏍 Реактивний БпЛА на Харків", "-");
+
+        // Стан: джерела, давність, відбій
+        List<Core.Event> l = new ArrayList<>(Arrays.asList(ev(M, "Мопед на Перемогу", T), ev(A, "Дрон на Ігрень", T + 60_000), ev(P, "🏍 Реактивний БпЛА над Дніпром.", T + 30_000)));
+        is("джерела", Core.now(l, T + 2 * Core.MIN, 0).sources, 3);
+        is("рівень", Core.now(l, T + 2 * Core.MIN, 0).level, 2);
+        is("давність", Core.now(l, T + 12 * Core.MIN, 0).level, 0);
+        is("після відбою", Core.now(l, T + 5 * Core.MIN, T + 4 * Core.MIN).level, 0);
+        l.add(ev(M, "мопед на калинову", T + 5 * Core.MIN));
+        is("новий пост після відбою", Core.now(l, T + 5 * Core.MIN, T + 4 * Core.MIN).level, 3);
+        l.add(ev(P, "☄️ Загроза застосування балістичного озброєння з півдня.", T + 5 * Core.MIN));
+        is("дрон біля мене важливіший за далеку загрозу", Core.now(l, T + 6 * Core.MIN, 0).top.where, "Калинова");
+        l.add(ev(P, "🚀Балістика курсом на Дніпро.", T + 4 * Core.MIN));
+        is("балістика на Дніпро найважливіша", Core.now(l, T + 6 * Core.MIN, 0).top.kind, "Балістика");
+
+        // Дзвінок: раз на захід, балістика дзвонить навіть одразу після дрона
+        Core.Bell b = new Core.Bell();
+        List<Core.Event> m = new ArrayList<>();
+        m.add(ev(M, "мопед на калинову", T));
+        is("гучно", b.ring(Core.now(m, T, 0), T), 3);
+        m.add(ev(A, "Лівий берег", T + Core.MIN));
+        is("той самий захід мовчки", b.ring(Core.now(m, T + Core.MIN, 0), T + Core.MIN), 0);
+        m.add(ev(M, "❗️ на Дніпро балістика !!", T + 2 * Core.MIN));
+        is("балістика перебиває", b.ring(Core.now(m, T + 2 * Core.MIN, 0), T + 2 * Core.MIN), 3);
+        m.add(ev(M, "мопед на калинову", T + 15 * Core.MIN));
+        is("новий захід", b.ring(Core.now(m, T + 15 * Core.MIN, 0), T + 15 * Core.MIN), 3);
+
+        // Свій набір місць
+        Core.Post q = new Core.Post(); q.text = "мопед на калинову"; q.at = T;
+        is("вимкнене місце", Core.parse(M, q, new HashSet<>()).level, 2);
+
+        // Офіційне
+        String S = "[{\"regionId\":\"44\",\"lastUpdate\":\"2026-12-17T19:15:40Z\",\"activeAlerts\":[{\"regionId\":\"44\",\"type\":\"AIR\",\"lastUpdate\":\"2026-12-17T19:15:39Z\",\"activeAlertLevels\":[{\"alertLevel\":\"Yellow\",\"createdAt\":\"2026-12-17T19:15:40.212996Z\"}]}]}]";
+        Official o = Official.parse(0, S, T);
+        is("siren", o.active + o.level + o.since, "trueyellow" + Instant.parse("2026-12-17T19:15:40.212Z").toEpochMilli());
+        is("siren інший район", Official.parse(0, S.replace("\"44\"", "\"43\""), T).active, false);
+        is("siren обстріл", Official.parse(0, S.replace("AIR", "ARTILLERY"), T).active, false);
+        String K = "{\"states\":{\"Дніпропетровська область\":{\"enabled\":false,\"alert_level\":null,\"districts\":{\"Дніпровський район\":{\"enabled\":true,\"enabled_at\":\"2026-12-17T19:15:40.212Z\",\"alert_level\":\"red\"}}}}}";
+        o = Official.parse(1, K, T);
+        is("klymenko", o.active + o.level, "truered");
+        is("klymenko відбій", Official.parse(1, K.replace("true", "false"), T).active, false);
+        try { Official.parse(1, K, T + 300 * Core.MIN); is("зависле джерело", "прийнято", "відкинуто"); } catch (Exception ok) { }
+        o = Official.parse(2, "{\"alerts\":[{\"location_title\":\"Дніпровський район\",\"alert_type\":\"air_raid\",\"finished_at\":null,\"started_at\":\"2026-12-17T19:15:40.000Z\"}]}", T);
+        is("alerts.in.ua", o.active, true);
+
+        System.out.println(bad == 0 ? "Усі тести пройшли" : "Помилок: " + bad);
+        if (bad > 0) System.exit(1);
+    }
+
+    static String get(String u) throws Exception {
+        URLConnection c = new URL(u).openConnection();
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) Tryvoha/1");
+        c.setConnectTimeout(15000); c.setReadTimeout(15000);
+        try (InputStream in = c.getInputStream()) { return new String(in.readAllBytes(), "UTF-8"); }
+    }
+
+    static void live() throws Exception {
+        long now = System.currentTimeMillis();
+        for (String s : new String[]{Core.PVO, Core.ALERTS, Core.MONITOR}) try {
+            List<Core.Post> l = Core.posts(get("https://t.me/s/" + s));
+            Core.Post z = l.get(l.size() - 1);
+            int n = 0; for (Core.Post p : l) if (Core.parse(s, p, Core.DEFAULT_MINE) != null) n++;
+            System.out.println(s + ": " + l.size() + " постів, загроз " + n + ", останній " + (now - z.at) / Core.MIN + " хв тому; перечитування з останнього: "
+                    + Core.posts(get("https://t.me/s/" + s + "?after=" + (z.id - 1))).size());
+        } catch (Exception e) { System.out.println(s + ": НЕ ПРАЦЮЄ " + e); }
+        for (int i = 0; i < 2; i++) try {
+            String b = get(Official.URLS[i]);
+            Official o = Official.parse(i, b, now);
+            System.out.println(Official.NAMES[i] + ": тривога " + o.active + " " + o.level + ", найсвіжіша зміна " + (now - Official.newest(b, now)) / Core.MIN + " хв тому");
+        } catch (Exception e) { System.out.println(Official.NAMES[i] + ": НЕ ПРАЦЮЄ " + e); }
+    }
+}

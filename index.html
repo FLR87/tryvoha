@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Тривога · Дніпро</title>
+<style>
+:root{--bg:#101315;--card:#191e21;--line:#2d3539;--tx:#f1ede4;--mut:#9aa5a8;--calm:#7fb8a4;--yel:#e9b949;--red:#ff5a3c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,Roboto,sans-serif}
+main{max-width:560px;margin:auto;padding:16px 16px 48px}
+h1{font-size:18px;margin:0}h2{font-size:17px;margin:32px 0 8px}p{margin:8px 0}
+button,input{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:48px;padding:0 14px}
+button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--calm);outline-offset:2px}
+a{color:var(--calm)}.mut{color:var(--mut);font-size:14px}
+#lost{margin:14px 0 0;padding:18px;border-radius:12px;background:#f1ede4;color:#16110a}
+#lost b{display:block;font-size:34px;line-height:1.05;letter-spacing:-.01em}
+#now{margin:14px 0 0;padding:20px 18px;border-radius:14px;background:var(--card);border:2px solid var(--line)}
+#now b{display:block;font-size:28px;line-height:1.15;overflow-wrap:anywhere}
+#now p{margin:8px 0 0}
+#now.l1{border-color:var(--yel)}#now.l2{background:#4a1d13;border-color:var(--red)}#now.l3{background:var(--red);border-color:var(--red);color:#1c0803}
+#off{display:flex;gap:12px;align-items:center;margin:10px 0 0;padding:14px 18px;border-radius:12px;background:var(--card)}
+#off i{flex:none;width:14px;height:14px;border-radius:50%;background:var(--mut)}#off.no i{background:var(--calm)}#off.yellow i{background:var(--yel)}#off.red i,#off.on i{background:var(--red)}
+.big{width:100%;min-height:56px;margin-top:12px;font-weight:700}.go{background:var(--calm);border-color:var(--calm);color:#0d1a16}
+.fix{width:100%;margin-top:10px;border-color:var(--red)}
+ul{list-style:none;margin:0;padding:0}
+#ev li{display:grid;grid-template-columns:50px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+#ev time{font-weight:700;font-variant-numeric:tabular-nums}#ev b{display:block;overflow-wrap:anywhere}#ev .l3 time{color:var(--red)}#ev .l2 time{color:#ff9d86}#ev .l1 time{color:var(--yel)}#ev .old{opacity:.55}
+#src li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}#src span:last-child{text-align:right;color:var(--mut)}#src .bad span:last-child{color:#ff9d86}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}.chips button{min-height:44px;padding:0 12px}.chips button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#1c0803;font-weight:700}
+summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var(--calm)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tok{display:flex;gap:8px}.tok input{flex:1;min-width:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<h1>Тривога · Дніпро</h1>
+<section id="lost" role="alert" hidden><b>ЗВʼЯЗОК УТРАЧЕНО</b><p id="lostt"></p></section>
+<section id="now" aria-live="polite"><b id="t">Завантажую…</b><p id="s"></p></section>
+<section id="off"><i></i><span id="o"></span></section>
+<button class="big go" id="start" hidden>Увімкнути спостереження</button>
+<button class="fix" id="fixn" hidden>Дозволити сповіщення</button>
+<button class="fix" id="fixb" hidden>Не присипляти застосунок</button>
+<button class="fix" id="fixv" hidden>Гучність будильника на нулі. Додати</button>
+<p class="mut">Доповнює сирену й офіційні тривоги, не замінює їх. Канали помиляються і запізнюються. Відбій показую тільки з офіційних даних.</p>
+
+<h2>Що пишуть</h2>
+<ul id="ev"></ul><p class="mut" id="noev">За останні три години про загрози Дніпру й області не писали.</p>
+
+<h2>Джерела</h2>
+<ul id="src"></ul>
+
+<h2>Мій район</h2>
+<p class="mut">Загроза цим місцям дзвонить гучно навіть у беззвучному режимі. Балістика на Дніпро дзвонить так завжди. Решта міста: звичайний звук.</p>
+<div class="chips" id="left" role="group" aria-label="Лівий берег"></div>
+<details><summary>Решта міста</summary><div class="chips" id="rest" role="group" aria-label="Решта міста"></div></details>
+
+<h2>Перевірити звук</h2>
+<div class="two"><button id="tl">Гучний</button><button id="tc">Звичайний</button></div>
+
+<h2>Токен alerts.in.ua</h2>
+<p class="mut" id="tokt"></p>
+<form class="tok" id="tok"><input id="tokv" type="password" autocomplete="off" placeholder="Встав токен" aria-label="Токен alerts.in.ua"><button>Зберегти</button></form>
+
+<button class="big" id="stop" hidden>Вимкнути спостереження</button>
+<p class="mut" id="ver"></p>
+</main>
+<script>
+const $=i=>document.getElementById(i),A=window.App;
+const hm=t=>new Date(t).toLocaleTimeString('uk',{hour:'numeric',minute:'2-digit'});
+const ago=(t,n)=>{const m=Math.floor((n-t)/6e4);return m<1?'щойно':m<60?m+' хв тому':m<1440?Math.floor(m/60)+' год тому':'понад добу тому'};
+const el=(n,t,c)=>{const e=document.createElement(n);if(t!=null)e.textContent=t;if(c)e.className=c;return e};
+let pl='';
+function draw(){
+  if(!A){$('t').textContent='Це сторінка застосунку для Android';return}
+  const d=JSON.parse(A.get()),n=Date.now();if(!d.now)return;
+  const run=d.enabled,stale=run&&d.checked&&n-d.checked>15e4;
+  const lost=run?(d.lost||(stale?'остання перевірка о '+hm(d.checked):'')):'';
+  $('lost').hidden=!lost;$('lostt').textContent=lost?lost[0].toUpperCase()+lost.slice(1)+'. Покладайся на сирену.':'';
+  $('now').className=run?'l'+d.level:'';
+  $('t').textContent=!run?'Спостереження вимкнено':d.title||(d.checked?'У каналах про Дніпро тихо':'Підключаюсь…');
+  $('s').textContent=!run?'Поки його не ввімкнути, попереджень не буде.':d.title?d.sources+', '+ago(d.at,n):d.checked?'Перевірено о '+hm(d.checked):'';
+  const o=d.official;$('off').hidden=!run;
+  $('off').className=!o?'':o.active?(o.level||'on'):'no';
+  $('o').textContent=!o?'Офіційних даних ще немає':!o.active?'Офіційно: тривоги в Дніпровському районі немає':'Офіційно: '+({red:'червона ',yellow:'жовта '}[o.level]||'')+'тривога в Дніпровському районі'+(o.since?' з '+hm(o.since):'');
+  $('start').hidden=run;$('stop').hidden=!run;
+  $('fixn').hidden=d.notif;$('fixb').hidden=d.battery;$('fixv').hidden=d.volume>0;
+  $('ev').replaceChildren(...d.events.map(e=>{const l=el('li',null,'l'+e.level+(e.old?' old':'')),b=el('div');
+    b.append(el('b',e.where+(e.kind?' · '+e.kind.toLowerCase():'')));const a=el('a',e.src);a.href=e.link;a.className='mut';b.append(a);if(e.old)b.append(el('span',', до відбою','mut'));l.append(el('time',hm(e.at)),b);return l}));
+  $('noev').hidden=d.events.length>0||!run;
+  $('src').replaceChildren(...d.src.map(s=>{const bad=run&&n-s.ok>18e4&&(s.ok||s.err),l=el('li',null,bad?'bad':'');
+    const a=s.link?el('a',s.name):el('span',s.name);if(s.link)a.href=s.link;
+    l.append(a,el('span',bad?'мовчить'+(s.ok?' з '+hm(s.ok):'')+(s.err?' ('+s.err+')':''):!s.ok?'чекаю':s.post?'останній пост '+ago(s.post,n):'відповідає'));return l}));
+  const key=JSON.stringify(d.places);
+  if(key!==pl){pl=key;for(const [id,left] of [['left',true],['rest',false]])$(id).replaceChildren(...d.places.filter(p=>p.left===left).map(p=>{const b=el('button',p.name[0].toUpperCase()+p.name.slice(1));b.setAttribute('aria-pressed',p.on);
+    b.onclick=()=>{A.mine(JSON.stringify(d.places.filter(x=>x.id===p.id?!x.on:x.on).map(x=>x.id)));draw()};return b}))}
+  $('tokt').textContent=d.token?'Токен збережено на цьому телефоні. Новий замінить старий.':'Поки не потрібен: офіційну тривогу беру з двох інших джерел. Коли дадуть токен, це буде третє. Зберігається тільки на телефоні.';
+  $('ver').textContent='Версія '+d.version;
+}
+if(A){
+  $('start').onclick=()=>{A.enable(true);const d=JSON.parse(A.get());if(!d.notif)A.notif();draw()};
+  $('stop').onclick=()=>{A.enable(false);setTimeout(draw,300)};
+  $('fixn').onclick=()=>A.notif();$('fixb').onclick=()=>A.battery();$('fixv').onclick=()=>A.sound();
+  $('tl').onclick=()=>A.test(true);$('tc').onclick=()=>A.test(false);
+  $('tok').onsubmit=e=>{e.preventDefault();const v=$('tokv').value.trim();if(!v)return;A.token(v);$('tokv').value='';draw()};
+  setInterval(draw,3000);
+}
+draw();
+</script>
+</body></html>
