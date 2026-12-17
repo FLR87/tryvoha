@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Збирає справжні пости каналів у out/<канал>.jsonl для прикладів і тестів розбору."""
 import html, json, os, re, sys, time, urllib.request
-CH = sys.argv[2].split(",") if len(sys.argv) > 2 else ["kpszsu", "dnipro_alerts", "dnipromonitor"]
+CH = sys.argv[2].split(",") if len(sys.argv) > 2 else ["kpszsu", "dnipro_alerts", "dnipromonitor", "air_alert_ua"]
 PAGES = int(sys.argv[1]) if len(sys.argv) > 1 else 25
 UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) tryvoha", "Accept-Language": "uk"}
 
@@ -38,6 +38,13 @@ for c in CH:
     with open(f"out/{c}.jsonl", "w") as f:
         for k in sorted(got): f.write(json.dumps(got[k], ensure_ascii=False) + "\n")
     if got: say(c, len(got), "постів", got[min(got)]["t"], "…", got[max(got)]["t"])
-for u in ["https://api.alerts.in.ua/v1/alerts/active.json", "https://ubilling.net.ua/aerialalerts/"]:
-    try: st, _, p = get(u); say(u, st, p[:1500])
+for u in ["https://vadimklimenko.com/map/statuses.json", "https://emapa.fra1.cdn.digitaloceanspaces.com/statuses.json",
+          "https://ubilling.net.ua/aerialalerts/", "https://siren.pp.ua/api/v3/alerts", "https://alerts.com.ua/api/states"]:
+    try:
+        st, _, p = get(u); say(u, st, len(p)); open("out/src_" + u.split("/")[2] + ".json", "w").write(p)
     except Exception as e: say(u, "помилка", e)
+for c in CH:
+    last = json.loads(open(f"out/{c}.jsonl").readlines()[-1])["id"] if os.path.getsize(f"out/{c}.jsonl") else 0
+    for a in (last - 5, last, last + 50):
+        try: st, url, p = get(f"https://t.me/s/{c}?after={a}"); say("after", c, a - last, st, len(p), [x["id"] - last for x in posts(p)])
+        except Exception as e: say("after", c, "помилка", e)
