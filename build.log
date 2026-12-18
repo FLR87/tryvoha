@@ -1,0 +1,30 @@
+Note: app/test/ua/flr/tryvoha/Check.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Усі тести пройшли
+kpszsu: 20 постів, загроз 7, останній 0 хв тому; перечитування з останнього: 1
+dnipro_alerts: 20 постів, загроз 14, останній 2 хв тому; перечитування з останнього: 1
+dnipromonitor: 20 постів, загроз 13, останній 4 хв тому; перечитування з останнього: 1
+siren.pp.ua: тривога true yellow, найсвіжіша зміна 3 хв тому
+vadimklimenko.com: тривога true yellow, найсвіжіша зміна 3 хв тому
+Інструменти: /usr/local/lib/android/sdk/build-tools/37.0.0, /usr/local/lib/android/sdk/platforms/android-36
+Note: src/ua/flr/tryvoha/Engine.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+V3.0 Signer: certificate DN: CN=FLR87 tryvoha
+V3.0 Signer: certificate SHA-256 digest: 4d7da40d5f0f4927a419a6fbc261b352c64d62adb117f7ef808e126ce5f492af
+V3.0 Signer: certificate SHA-1 digest: 357bf77dd84813bd2baf1dd92b732be58bc6eea3
+V3.0 Signer: certificate MD5 digest: 6f98577fad54b63961da175d233fb2ae
+package: name='ua.flr.tryvoha' versionCode='9' versionName='1.9' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+minSdkVersion:'26'
+targetSdkVersion:'34'
+uses-permission: name='android.permission.INTERNET'
+версія 1.9, результат success
