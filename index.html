@@ -30,6 +30,21 @@ ul{list-style:none;margin:0;padding:0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}.chips button{min-height:44px;padding:0 12px}.chips button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#1c0803;font-weight:700}
 summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var(--calm)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tok{display:flex;gap:8px}.tok input{flex:1;min-width:0}
+#tick{margin:10px 0 0;padding:14px 18px;border-radius:12px;background:var(--card)}
+#tick span{display:block;color:var(--mut);font-size:14px}#tick b{display:block;font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--calm)}#tick.on b{color:var(--red)}
+.maph{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:28px 0 8px}.maph h2{margin:0}
+.seg{display:flex}.seg button{min-height:44px;border-radius:0}.seg button:first-child{border-radius:8px 0 0 8px;border-right:0}.seg button:last-child{border-radius:0 8px 8px 0}.seg button[aria-pressed=true]{background:var(--tx);color:var(--bg);border-color:var(--tx);font-weight:700}
+#map{display:block;width:calc(100% + 32px);margin:0 -16px;background:#0c0f10}#map.stale{opacity:.35}
+#map .land{fill:#1c2326}#map .wat{fill:#17364a}#map .riv{fill:none;stroke:#17364a;stroke-width:9;stroke-linejoin:round}
+#map .brd{fill:none;stroke:#46535a;stroke-width:2.5;stroke-linejoin:round}#map .hot{fill:var(--red)}#map .warm{fill:#c8741f}
+#map .arr{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}#map .arr0{fill:none;stroke:#0c0f10;stroke-width:14;stroke-linecap:round;stroke-linejoin:round}
+#map .guess{stroke-dasharray:4 16}#map .head{fill:#fff;stroke:#0c0f10;stroke-width:4;paint-order:stroke}
+#map text{fill:#8d9a9e;font:600 27px system-ui,Roboto,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#0c0f10;stroke-width:6;stroke-linejoin:round}#map text.act{fill:#fff;font-size:33px;font-weight:700}
+#map .dot{fill:#5d6a6f}#map .home{fill:none;stroke:var(--calm);stroke-width:5}
+@media(prefers-reduced-motion:no-preference){#map .run{stroke:var(--red);stroke-dasharray:14 46;animation:run 1.2s linear infinite}@keyframes run{to{stroke-dashoffset:-60}}}
+@media(prefers-reduced-motion:reduce){#map .run{display:none}}
+#ways li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}#ways span:last-child{color:var(--mut);white-space:nowrap}
+#days li{padding:10px 0}#days div{display:flex;justify-content:space-between;gap:12px}#days svg{display:block;width:100%;height:18px;margin:6px 0 4px;border-radius:4px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -38,14 +53,23 @@ summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var
 <section id="lost" role="alert" hidden><b>ЗВʼЯЗОК УТРАЧЕНО</b><p id="lostt"></p></section>
 <section id="now" aria-live="polite"><b id="t">Завантажую…</b><p id="s"></p></section>
 <section id="off"><i></i><span id="o"></span></section>
+<section id="tick" hidden><span id="tickl"></span><b id="tickt" role="timer"></b></section>
 <button class="big go" id="start" hidden>Увімкнути спостереження</button>
 <button class="fix" id="fixn" hidden>Дозволити сповіщення</button>
 <button class="fix" id="fixb" hidden>Не присипляти застосунок</button>
 <button class="fix" id="fixv" hidden>Гучність будильника на нулі. Додати</button>
 <p class="mut">Доповнює сирену й офіційні тривоги, не замінює їх. Канали помиляються і запізнюються. Відбій показую тільки з офіційних даних.</p>
 
+<div class="maph"><h2>Звідки летить</h2><div class="seg" role="group" aria-label="Масштаб мапи"><button id="mc">Місто</button><button id="mo">Область</button></div></div>
+<svg id="map" role="img" aria-label="Приблизна мапа загроз за повідомленнями каналів"></svg>
+<ul id="ways"></ul>
+<p class="mut" id="mapt">Приблизно, зі слів каналів, з запізненням на хвилину-дві. Порожня мапа не означає, що безпечно. Мапа: © OpenStreetMap.</p>
+
 <h2>Що пишуть</h2>
 <ul id="ev"></ul><p class="mut" id="noev"></p>
+
+<h2>Скільки було тиші</h2>
+<ul id="days"></ul><p class="mut" id="nodays">Рахунок почнеться, щойно прийдуть офіційні дані. О 23:55 надішлю підсумок дня.</p>
 
 <h2>Джерела</h2>
 <ul id="src"></ul>
@@ -65,12 +89,104 @@ summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var
 <button class="big" id="stop" hidden>Вимкнути спостереження</button>
 <p class="mut" id="ver"></p>
 </main>
+<script src="map.js"></script>
 <script>
 const $=i=>document.getElementById(i),A=window.App;
 const hm=t=>new Date(t).toLocaleTimeString('uk',{hour:'numeric',minute:'2-digit'});
 const ago=(t,n)=>{const m=Math.floor((n-t)/6e4);return m<1?'щойно':m<60?m+' хв тому':m<1440?Math.floor(m/60)+' год тому':'понад добу тому'};
 const el=(n,t,c)=>{const e=document.createElement(n);if(t!=null)e.textContent=t;if(c)e.className=c;return e};
-let pl='';
+let pl='',mode='',pick='',mkey='',since=0;
+const NS='http://www.w3.org/2000/svg',sv=(n,a,t)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e};
+const SIDE={N:[0,-1],S:[0,1],E:[1,0],W:[-1,0],NE:[.7,-.7],NW:[-.7,-.7],SE:[.7,.7],SW:[-.7,.7]};
+const NAME={N:'з півночі',S:'з півдня',E:'зі сходу',W:'із заходу',NE:'з північного сходу',NW:'з північного заходу',SE:'з південного сходу',SW:'з південного заходу'};
+const DEST={N:'на північ',S:'на південь',E:'на схід',W:'на захід',NE:'на північний схід',NW:'на північний захід',SE:'на південний схід',SW:'на південний захід'};
+const LEFT=['Амур-Нижньодніпровський','Індустріальний','Самарський'];
+/* Свіжі шляхи без повторів: [{from,steps:[[id]],at,guess}] */
+function routes(d,n){
+  const out=[],seen={},tail={};
+  for(const e of [...d.events].reverse()){
+    const prev=tail[e.src];let last='';
+    for(const p of e.paths||[]){
+      let [from,...st]=p.split('>');st=st.map(x=>x.split('|'));let guess=false;
+      if(!from&&e.cont&&prev&&e.at-prev.at<5*6e4&&!st[0].includes(prev.id)&&!['dnipro','left','right'].includes(prev.id)){from=prev.id;guess=true}
+      last=st[st.length-1][0];
+      if(e.live)out.push({from,st,at:e.at,guess,key:from+'>'+p.split('>').slice(1).join('>'),fast:/Балістика|Ракета/.test(e.kind)});
+    }
+    if(last&&!SIDE[last])tail[e.src]={id:last,at:e.at};
+  }
+  return out.reverse().filter(r=>!seen[r.key]&&(seen[r.key]=1)).slice(0,6);
+}
+function map(d,n,run,lost){
+  if(!window.MAP&&typeof MAP==='undefined')return;
+  const rs=run?routes(d,n):[],names={};for(const p of d.places)names[p.id]=p.name;Object.assign(names,d.names||{},{dnipro:'Дніпро',left:'Лівий берег',right:'Правий берег'});
+  const isCity=i=>!!MAP.city.cells[i]||i==='dnipro'||i==='left'||i==='right';
+  const auto=rs.length&&!rs.some(r=>r.st.some(s=>s.some(isCity)))?'oblast':'city';
+  mode=pick||auto;$('mc').setAttribute('aria-pressed',mode==='city');$('mo').setAttribute('aria-pressed',mode==='oblast');
+  $('map').classList.toggle('stale',!!lost||!run);
+  const age=r=>(n-r.at)/6e4,key=mode+JSON.stringify(rs.map(r=>[r.key,age(r)<3]))+JSON.stringify(d.places.map(p=>p.on));
+  $('ways').replaceChildren(...rs.slice(0,4).map(r=>{const l=el('li'),nm=s=>s.map(i=>DEST[i]||names[i]||i).join(', ');
+    l.append(el('span',[r.from?(NAME[r.from]||names[r.from])+(r.guess?' (здається)':''):'',...r.st.map(nm)].filter(Boolean).join(' → ')),el('span',ago(r.at,n)));return l}));
+  if(key===mkey)return;mkey=key;
+  const V=MAP[mode],C=mode==='city',g=$('map'),add=(n,a,t)=>{const e=sv(n,a,t);g.append(e);return e};
+  g.replaceChildren();g.setAttribute('viewBox',`0 0 ${V.w} ${V.h}`);
+  const xy=i=>{const p=MAP.pos[!C&&MAP.city.cells[i]||!C&&isCity(i)?'dnipro':i];return p&&[(p[0]-V.b[0])*V.b[2],(V.b[1]-p[1])*V.b[3]]};
+  const inside=p=>p[0]>=0&&p[0]<=V.w&&p[1]>=0&&p[1]<=V.h,M=26;
+  const clip=(a,b)=>{/* точка на краю мапи на шляху від a (всередині) до b */let t=1;const dx=b[0]-a[0],dy=b[1]-a[1];
+    if(b[0]<M)t=Math.min(t,(M-a[0])/dx);if(b[0]>V.w-M)t=Math.min(t,(V.w-M-a[0])/dx);if(b[1]<M)t=Math.min(t,(M-a[1])/dy);if(b[1]>V.h-M)t=Math.min(t,(V.h-M-a[1])/dy);t=Math.max(0,t);return[a[0]+dx*t,a[1]+dy*t]};
+  for(const r in V.raions)add('path',{d:V.raions[r],class:'land'});
+  if(C)for(const i in V.cells)add('path',{d:V.cells[i],class:'land'});
+  /* Підсвітка: свіжі червоні, старші трьох хвилин бурштинові */
+  const hot={};for(const r of [...rs].reverse())for(const s of r.st)for(const i of s)if(MAP.pos[i]&&!SIDE[i])hot[i]=age(r)<3?'hot':'warm';
+  for(const i in hot){
+    if(C){if(MAP.city.cells[i])add('path',{d:V.cells[i],class:hot[i],opacity:.9});
+      else if(isCity(i))for(const r in V.raions)if(i==='dnipro'||(i==='left')===LEFT.includes(r))add('path',{d:V.raions[r],class:hot[i],opacity:.3})}
+    else{const r=MAP.raion[isCity(i)?'dnipro':i];if(r)add('path',{d:V.raions[r],class:hot[i],opacity:.35})}
+  }
+  if(C)add('path',{d:V.water,class:'wat'});else add('path',{d:V.river,class:'riv'});
+  for(const r in V.raions)add('path',{d:V.raions[r],class:'brd'});
+  const act=new Set(Object.keys(hot)),labels=[];
+  const put=(x,y,t,c)=>{const f=c?33:27,w=t.length*f*.29;x=Math.max(w+6,Math.min(V.w-w-6,x));y=Math.max(f+4,Math.min(V.h-8,y));
+    const b=[x-w,y-f,x+w,y+6];if(labels.some(l=>l[0]<b[2]&&l[2]>b[0]&&l[1]<b[3]&&l[3]>b[1]))return;labels.push(b);return[x,y,t,c]};
+  const txt=[];
+  if(!C)for(const i of MAP.town){const p=xy(i);if(p&&inside(p))add('circle',{cx:p[0],cy:p[1],r:act.has(i)?15:6,class:act.has(i)?hot[i]:'dot'})}
+  if(!C){const p=xy('dnipro');add('circle',{cx:p[0],cy:p[1],r:13,class:[...act].some(isCity)?'hot':'dot'})}
+  /* Стрілки */
+  for(const r of [...rs].reverse()){
+    let pts=r.st.map(s=>{const q=s.filter(i=>!SIDE[i]&&MAP.pos[i]).map(xy);return q.length?[q.reduce((a,b)=>a+b[0],0)/q.length,q.reduce((a,b)=>a+b[1],0)/q.length]:s[0]});
+    const i0=pts.findIndex(p=>typeof p!=='string'&&inside(p));if(i0<0)continue;
+    let lab='';const L=Math.max(V.w,V.h)*2,far=(p,s)=>[p[0]+SIDE[s][0]*L,p[1]+SIDE[s][1]*L];
+    let line=[];
+    if(r.from){const a=pts[i0],b=SIDE[r.from]?far(a,r.from):xy(r.from);if(b){const c=inside(b)?b:clip(a,b);line.push(c);if(!inside(b)||!MAP.town.includes(r.from)&&!isCity(r.from))lab=SIDE[r.from]?NAME[r.from]:names[r.from]}}
+    let cur=null;
+    for(let k=0;k<pts.length;k++){let p=pts[k];if(typeof p==='string'){if(cur)line.push(clip(cur,far(cur,p)));break}
+      if(!inside(p)){if(cur){line.push(clip(cur,p));break}if(!line.length)line.push(clip(pts[i0],p));continue}
+      line.push(p);cur=p}
+    line=line.filter((p,k)=>!k||Math.hypot(p[0]-line[k-1][0],p[1]-line[k-1][1])>12);
+    if(line.length<2)continue;
+    const a=line[line.length-2],b=line[line.length-1],u=Math.hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/u,dy=(b[1]-a[1])/u,e=[b[0]-dx*20,b[1]-dy*20];
+    const dd='M'+[...line.slice(0,-1),e].map(p=>p.map(Math.round).join(' ')).join('L'),o=age(r)<3?1:.55;
+    add('path',{d:dd,class:'arr0',opacity:o});add('path',{d:dd,class:'arr'+(r.guess?' guess':''),opacity:o});if(!r.guess&&age(r)<3)add('path',{d:dd,class:'arr run'});
+    add('path',{d:`M${b[0]} ${b[1]}L${b[0]-dx*34-dy*19} ${b[1]-dy*34+dx*19}L${b[0]-dx*34+dy*19} ${b[1]-dy*34-dx*19}Z`,class:'head',opacity:o});
+    if(lab)txt.push(put(line[0][0],line[0][1]+(line[0][1]>V.h-60?-24:line[0][1]<60?44:-18),lab,1));
+  }
+  const cap=s=>s[0].toUpperCase()+s.slice(1);
+  for(const i of act){if(C!==isCity(i)&&!(i==='dnipro')||['left','right'].includes(i)||(C&&i==='dnipro'))continue;const p=xy(i);if(p&&inside(p))txt.push(put(p[0],p[1]-24,cap(names[i]||i),1))}
+  for(const i of C?['berez','cherv','tarom','obuh','pidhor','slob','ihren','prydn','center','umz','topol','aero','perem','amur','samarivka','vuzol','diivka','bratske','kodak']:['dnipro','kr','pavl','nik','kam','syn','samar','solone','pokrs','mahd','zhv','petrop','apost','peresh'])
+    if(!act.has(i)||i==='dnipro'){const p=xy(i);txt.push(put(p[0],p[1]+(C?10:-14),cap(names[i]||i),0))}
+  for(const t of txt)if(t)add('text',{x:t[0],y:t[1],class:t[3]?'act':''},t[2]);
+}
+function tick(){
+  const s=Math.max(0,Math.floor((Date.now()-Math.abs(since))/1e3)),z=x=>String(x).padStart(2,'0');
+  if(since)$('tickt').textContent=(since<0?'понад ':'')+(s>=86400?Math.floor(s/86400)+' д ':'')+Math.floor(s%86400/3600)+':'+z(Math.floor(s/60)%60)+':'+z(s%60);
+}
+function days(d){
+  const wd=t=>{const x=new Date(t).toLocaleDateString('uk',{weekday:'long',day:'numeric',month:'long'});return x[0].toUpperCase()+x.slice(1)};
+  $('nodays').hidden=d.days.length>0;
+  $('days').replaceChildren(...d.days.map((x,k)=>{const l=el('li'),h=el('div'),g=sv('svg',{viewBox:'0 0 1440 10',preserveAspectRatio:'none','aria-hidden':'true'});
+    h.append(el('b',k?wd(x.from):'Сьогодні'),el('span','без тривоги '+x.calm));g.append(sv('rect',{width:1440,height:10,fill:'#191e21'}));
+    const w=x.to-x.from;for(const [a,b,s] of x.parts)g.append(sv('rect',{x:(a-x.from)/w*1440,width:Math.max(2,(b-a)/w*1440),height:10,fill:s===1?'#ff5a3c':s===0?'#7fb8a4':'#3a4448'}));
+    l.append(h,g,el('span',x.text,'mut'));return l}));
+}
 function draw(){
   if(!A){$('t').textContent='Це сторінка застосунку для Android';return}
   const d=JSON.parse(A.get()),n=Date.now();if(!d.now)return;
@@ -83,6 +199,8 @@ function draw(){
   const o=d.official;$('off').hidden=!run;
   $('off').className=!o?'':o.active?(o.level||'on'):'no';
   $('o').textContent=!o?'Офіційних даних ще немає':!o.active?'Офіційно: тривоги в Дніпровському районі немає':'Офіційно: '+({red:'червона ',yellow:'жовта '}[o.level]||'')+'тривога в Дніпровському районі'+(o.since?' з '+hm(o.since):'');
+  since=run&&!lost&&o?d.since:0;$('tick').hidden=!since;$('tick').className=o&&o.active?'on':'';$('tickl').textContent=o&&o.active?'Тривога триває':'Без тривоги';tick();
+  map(d,n,run,lost);days(d);
   $('start').hidden=run;$('stop').hidden=!run;
   $('fixn').hidden=d.notif;$('fixb').hidden=d.battery;$('fixv').hidden=d.volume>0;
   $('ev').replaceChildren(...d.events.map(e=>{const l=el('li',null,'l'+e.level+(e.old?' old':'')),b=el('div');
@@ -103,7 +221,8 @@ if(A){
   $('fixn').onclick=()=>A.notif();$('fixb').onclick=()=>A.battery();$('fixv').onclick=()=>A.sound();
   $('tl').onclick=()=>A.test(true);$('tc').onclick=()=>A.test(false);
   $('tok').onsubmit=e=>{e.preventDefault();const v=$('tokv').value.trim();if(!v)return;A.token(v);$('tokv').value='';draw()};
-  setInterval(draw,3000);
+  $('mc').onclick=()=>{pick='city';draw()};$('mo').onclick=()=>{pick='oblast';draw()};
+  setInterval(draw,3000);setInterval(tick,1000);
 }
 draw();
 </script>

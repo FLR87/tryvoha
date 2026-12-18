@@ -6,7 +6,7 @@ BT=$(ls -d "$ANDROID_HOME"/build-tools/* | grep -E '/[0-9.]+$' | sort -V | tail 
 PL=$(ls -d "$ANDROID_HOME"/platforms/android-* | grep -E 'android-[0-9]+$' | sort -V | tail -1)
 echo "Інструменти: $BT, $PL"
 rm -rf out && mkdir -p out/gen out/cls out/assets
-cp ../index.html out/assets/
+cp ../index.html ../map.js out/assets/
 "$BT/aapt2" compile --dir res -o out/res.zip
 "$BT/aapt2" link -o out/base.apk -I "$PL/android.jar" --manifest AndroidManifest.xml -A out/assets --java out/gen \
   --min-sdk-version 26 --target-sdk-version 34 --version-code "$VERSION" --version-name "1.$VERSION" out/res.zip

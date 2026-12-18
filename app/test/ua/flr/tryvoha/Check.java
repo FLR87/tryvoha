@@ -24,6 +24,11 @@ public class Check {
         is(text.replace('\n', '/'), e == null ? "-" : e.level + " " + e.kind + " | " + e.where, want);
     }
 
+    static void way(String src, String text, String want) {
+        Core.Event e = ev(src, text, T);
+        is("шлях " + text.replace('\n', '/'), e == null ? "-" : e.paths, want);
+    }
+
     public static void main(String[] a) throws Exception {
         if (a.length > 0) { live(); return; }
         String P = Core.PVO, A = Core.ALERTS, M = Core.MONITOR, TAIL = "\n\n \nℹ️ Alerts Live • 🤙 Зворотний зв’язок";
@@ -43,7 +48,7 @@ public class Check {
         post(M, "❗️ на Дніпро балістика !!", "3 Балістика | Дніпро");
         post(M, "❗️ тривога через балістику зі Смоленська.\n\nЗагроза для Києва.\n\nНе для нас.", "-");
         post(M, "ℹ️ по Дніпру кинули від х5 балістичних ракет Іскандер-М з Таганрогу.", "-");
-        post(A, "Кривий Ріг червоний 🟥\nДекілька крилатих ракет в районі Софіївки, курс північний" + TAIL, "1 Ракета | Кривий Ріг");
+        post(A, "Кривий Ріг червоний 🟥\nДекілька крилатих ракет в районі Софіївки, курс північний" + TAIL, "1 Ракета | Кривий Ріг, Софіївка");
         // Мій район
         post(M, "⚠️ мопед на калинову/янтарну", "3 Дрон | Калинова, Янтарна");
         post(M, "⚠️ мопед далі курсом на Лівобережний-3.\n\nСектор Караван.", "3 Дрон | Лівобережний, Караван");
@@ -102,6 +107,33 @@ public class Check {
         is("та сама балістика мовчки", b.ring(Core.now(m, T + 17 * Core.MIN, 0), T + 17 * Core.MIN), 0);
         m.add(ev(M, "❗️ балістика на Дніпро.", T + 18 * Core.MIN));
         is("полетіла на Дніпро: гучно", b.ring(Core.now(m, T + 18 * Core.MIN, 0), T + 18 * Core.MIN), 3);
+
+        // Маршрути для мапи
+        way(M, "⚠️мопед перелітає на Обухівку —> Лівобережний —> Караван.", "[>obuh>lb3>karav]");
+        way(M, "⚠️ мопед від Камʼянського на Тополь/Квартал.\n\nБуде гучно!", "[kam>topol|kvart]");
+        way(M, "⚠️ мопед з півночі на Підгородне.", "[N>pidhor]");
+        way(M, "⚠️ тривога на реактивний мопед у бік Дніпра від Запоріжжя.", "[zp>dnipro]");
+        way(M, "⚠️ два реактивних на Дніпро.\n\nОдин з півночі на Новік і до нас, інший біля Придніка", "[>dnipro, N>samar, >prydn]");
+        way(M, "⚡️мопед сповзає біля Синельникове і далі на Запоріжжя.", "[>syn>zp]");
+        way(P, "🏍 Реактивні БпЛА курсом на Дніпро зі сходу.", "[E>dnipro]");
+        way(M, "❗️балістика з Криму.", "[krym>dnipro]");
+        way(A, "Кривий Ріг червоний весь, 2 над містом" + TAIL, "[>kr]");
+        way(P, "🏍 Запорізька область: реактивні БпЛА курсом на Вільнянськ", "-");
+
+        // Облік тиші
+        Quiet u = new Quiet("");
+        u.add(T, Quiet.CALM, 0, T);
+        is("початку не бачили", u.since(), -T);
+        u.add(T + 60 * Core.MIN, Quiet.ALERT, T + 60 * Core.MIN, T + 60 * Core.MIN);
+        u.add(T + 90 * Core.MIN, Quiet.CALM, T + 90 * Core.MIN, T + 90 * Core.MIN);
+        is("тиша від відбою", u.since(), T + 90 * Core.MIN);
+        u.add(T + 100 * Core.MIN, Quiet.CALM, T + 93 * Core.MIN, T + 100 * Core.MIN);
+        is("коротка перерва звʼязку не збиває", u.since(), T + 90 * Core.MIN);
+        Quiet.Day y = u.day(T, T + 120 * Core.MIN);
+        is("за день", y.calm / Core.MIN + " " + y.alert / Core.MIN + " " + y.unknown / Core.MIN + " " + y.alerts + " " + y.longest / Core.MIN, "83 30 7 1 60");
+        u.add(T + 300 * Core.MIN, Quiet.CALM, T + 120 * Core.MIN, T + 300 * Core.MIN);
+        is("довга перерва збиває", u.since(), -(T + 300 * Core.MIN));
+        is("запис і читання", new Quiet(u.toString()).toString(), u.toString());
 
         // Свій набір місць
         Core.Post q = new Core.Post(); q.text = "мопед на калинову"; q.at = T;

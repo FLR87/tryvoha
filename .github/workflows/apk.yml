@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["app/**", index.html, .github/workflows/apk.yml]
+    paths: ["app/**", index.html, map.js, .github/workflows/apk.yml]
 permissions:
   contents: write
 concurrency:
@@ -23,7 +23,7 @@ jobs:
           {
             curl -sSfL -o /tmp/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
             S=app/src/ua/flr/tryvoha
-            javac -nowarn -encoding UTF-8 -cp /tmp/json.jar -d /tmp/check $S/Core.java $S/Place.java $S/Official.java app/test/ua/flr/tryvoha/Check.java
+            javac -nowarn -encoding UTF-8 -cp /tmp/json.jar -d /tmp/check $S/Core.java $S/Place.java $S/Official.java $S/Quiet.java app/test/ua/flr/tryvoha/Check.java
             J="java -Dstdout.encoding=UTF-8 -cp /tmp/check:/tmp/json.jar ua.flr.tryvoha.Check"
             $J
             $J live || echo "Живі джерела не прочитались"

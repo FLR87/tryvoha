@@ -21,6 +21,10 @@ final class Core {
     /** Те, що лишається від поста: де, що і наскільки серйозно. Сам текст далі не йде. */
     static final class Event {
         String src; long id, at; int level; String kind = "", where = "";
+        /** Шлях для мапи: кроки через «>», сусідні місця через «|». Перший крок порожній, якщо звідки летить, не сказано. */
+        List<String> paths = new ArrayList<>();
+        /** Пост продовжує попередній («далі на…», «розвернувся»), тож початок шляху можна взяти звідти. */
+        boolean cont;
         boolean fast() { return kind.equals("Балістика") || kind.equals("Ракета"); }
     }
 
@@ -74,15 +78,109 @@ final class Core {
             TO = re("(?:на|над|до|у|в|по|біля|повз|бік|напрямку|курс|курсом|сектор|через|навколо|—>|➡️?|/)\\s*(?:сектор[а-яіїє]* |м |район[а-яіїє]* |міст[а-яіїє]* )?$"),
             TOWN = re("(?:на|над|до|бік|напрямку|навколо|у|в) міст(?:о|а|ом|і)(?![а-яіїє])|кружля[а-яіїє]* містом|двома берегами"),
             NORTH = re("півноч|північ|брянськ|смоленськ|воронеж|воронєж|курськ"), TAGAN = re("таганр"),
+            OTHER = re("(?:щин(?:а|у|і|и)|област(?:ь|і))(?![а-яіїє])"),
             US_NO = re("не для нас|нам без загроз|по нам без|для ки[єї]в");
 
+    private static final Pattern ANOTHER = re("(?<![а-яіїє])(?:інш(?:ий|а|і)|друг(?:ий|а)|трет(?:ій|я)|нов(?:ий|а)|ще (?:один|одна)|один|одна|перш(?:ий|а))(?![а-яіїє])"),
+            CONT = re("далі|розверн|розворот|перел[іе]т|повертається|повернув|маневр|відвернув|кружля|назад|вже|^[⚠️⚡❗ ]*курс|^[⚠️⚡❗ ]*на "),
+            SAME = re("^[\\s/,]*(?:(?:та|і|й)\\s)?[\\s/]*$"),
+            GOAL = re("(?:на|до|бік|напрямку|напрямок|курс|курсом|—>|➡️?|→)\\s*(?:м |район[а-яіїє]* )?$"),
+            BEARING = re("курс(?:ом)?\\s+(?:на\\s+)?(північн|південн|західн|східн)(?:ий|ому|им)(?:\\s|$)");
+
+    /** Маршрути з поста: один пост часто описує кілька дронів. */
+    static List<String> paths(String src, String flat, boolean city) {
+        List<String> out = new ArrayList<>();
+        String from = "";
+        StringBuilder way = new StringBuilder();
+        flat = flat.replaceAll(",\\s*(?:а |і )?(?=інш|друг|трет|ще од)", ";");
+        for (String c : flat.split("[\\n!;+]|\\.(?:\\s|$)")) {
+            if (c.trim().isEmpty() || CALM.matcher(c).find()) continue;
+            if (ANOTHER.matcher(c).find() && (way.length() > 0 || !from.isEmpty())) { flush(out, from, way); from = ""; }
+            // Усі назви речення в порядку появи
+            java.util.TreeMap<Integer, Object[]> hits = new java.util.TreeMap<>();
+            char[] rest = c.toCharArray();
+            for (Place[] set : new Place[][]{Place.ALL, Place.OUT})
+                for (Place q : set) {
+                    if (q.id.equals("obl") || (src.equals(PVO) && q.zone != 'O' && q.zone != 'X' && !q.id.equals("dnipro"))) continue;
+                    Matcher m = q.re.matcher(new String(rest));
+                    while (m.find()) { Arrays.fill(rest, m.start(), m.end(), ' '); hits.put(m.start(), new Object[]{q, m.end()}); }
+                }
+            int end = -1; boolean wasFrom = false;
+            for (java.util.Map.Entry<Integer, Object[]> h : hits.entrySet()) {
+                Place q = (Place) h.getValue()[0];
+                String pre = c.substring(0, h.getKey()), gap = end < 0 ? null : c.substring(end, h.getKey());
+                boolean same = gap != null && SAME.matcher(gap).matches() && gap.trim().length() > 0;
+                boolean origin = FROM.matcher(pre).find() || (same && wasFrom);
+                boolean compass = q.zone == 'X' && q.id.length() < 3;
+                end = (Integer) h.getValue()[1];
+                if (origin) { if (from.isEmpty()) from = q.id; wasFrom = true; continue; }
+                wasFrom = false;
+                if (compass || q.zone == 'X') {
+                    // «на захід» це напрямок, а «на півдні області» ні
+                    if (!GOAL.matcher(pre).find() || c.substring(h.getKey(), end).endsWith("і")) continue;
+                    if (way.length() == 0 && from.isEmpty()) continue;
+                }
+                if (q.id.equals("dnipro") && way.length() > 0) continue;
+                if (("|" + way.toString().replace('>', '|') + "|").contains("|" + q.id + "|")) continue;
+                way.append(same && way.length() > 0 ? "|" : ">").append(q.id);
+            }
+            Matcher b = BEARING.matcher(c);
+            if (b.find() && way.length() > 0) way.append('>').append(b.group(1).equals("північн") ? "N" : b.group(1).equals("південн") ? "S" : b.group(1).equals("західн") ? "W" : "E");
+            if (city && TOWN.matcher(c).find() && !src.equals(PVO) && way.indexOf("dnipro") < 0 && (way.length() == 0 || !from.isEmpty() || hits.size() == 1) && !c.contains("навколо")) way.append(">dnipro");
+        }
+        flush(out, from, way);
+        return out;
+    }
+
+    private static void flush(List<String> out, String from, StringBuilder way) {
+        String w = way.toString();
+        way.setLength(0);
+        // «на Дніпро. Курс на Тополь»: місто в цілому вже нічого не додає, коли є точніше місце
+        if (w.startsWith(">dnipro>")) w = w.substring(7);
+        if (w.isEmpty() && from.isEmpty()) return;
+        if (w.isEmpty()) w = ">" + from; // «тривога на мопед від Запоріжжя»: показуємо, де він зараз
+        if (w.equals(">" + from)) from = "";
+        if (out.size() < 4) out.add(from + w);
+    }
+
     static Event parse(String src, Post p, Set<String> mine) {
+        Event e = level(src, p, mine);
+        if (e == null) return null;
+        String t = p.text.toLowerCase().replace('\'', 'ʼ').replace('’', 'ʼ').replace('`', 'ʼ');
+        int cut = t.indexOf("ℹ️ alerts live");
+        if (cut >= 0) t = t.substring(0, cut);
+        t = t.trim().replaceAll("(?<![а-яіїє])м\\. ?", "м ").replace("н.п.", " ");
+        if (e.fast()) {
+            boolean here = e.level == NEAR && !TAGAN.matcher(e.where.toLowerCase()).find();
+            String f = t.contains("крим") ? "krym" : TAGAN.matcher(t).find() ? "tagan" : t.contains("півдн") ? "S" : NORTH.matcher(t).find() ? "N" : "";
+            if (e.level >= CITY && (here || !f.isEmpty())) e.paths.add(f + ">dnipro");
+        } else {
+            boolean all = false;
+            for (String w : paths(src, t, e.level >= CITY)) {
+                // Самі сторони світу без жодного місця: «з півдня на північ» над містом
+                if (w.matches("[NSEW>]*")) { if (e.level < CITY || w.startsWith(">")) continue; w = w.substring(0, w.indexOf('>')) + ">dnipro"; }
+                e.paths.add(w);
+                all |= w.contains("dnipro");
+            }
+            if (e.where.equals("Дніпро") && !all) e.paths.add(">dnipro");
+            e.cont = CONT.matcher(t).find() && !ANOTHER.matcher(t).find();
+        }
+        return e;
+    }
+
+    private static boolean ours(String t) {
+        for (Place q : Place.ALL) if ((q.zone == 'O' && !q.id.equals("obl") || q.id.equals("dnipro")) && q.re.matcher(t).find()) return true;
+        return t.contains("дніпропетр");
+    }
+
+    private static Event level(String src, Post p, Set<String> mine) {
         String t = p.text.toLowerCase().replace('\'', 'ʼ').replace('’', 'ʼ').replace('`', 'ʼ');
         int cut = t.indexOf("ℹ️ alerts live");
         if (cut >= 0) t = t.substring(0, cut);
         t = t.trim();
         if (t.isEmpty() || t.length() > 450 || t.startsWith("ℹ") || t.startsWith("📢") || REPORT.matcher(t).find()) return null;
         boolean pvo = src.equals(PVO);
+        if (pvo && OTHER.matcher(t).find() && !ours(t)) return null; // «Запорізька область: …»
         boolean ball = BALL.matcher(t).find(), rocket = !ball && ROCKET.matcher(t).find();
 
         Event e = new Event();

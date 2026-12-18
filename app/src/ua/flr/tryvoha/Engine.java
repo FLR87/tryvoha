@@ -173,6 +173,7 @@ final class Engine {
         bell.fastCity = p.getLong("fastCity", 0);
 
         Official o = merged();
+        long beat = p.getLong("beat", 0);
         boolean was = p.getBoolean("offOn", false), wasRed = p.getBoolean("offRed", false), red = false;
         if (o != null && o.active) {
             clears = 0;
@@ -182,7 +183,17 @@ final class Engine {
             ed.putBoolean("offOn", false).putBoolean("offRed", false).putLong("clear", now);
             show(c, CLEAR, "Відбій у Дніпровському районі", "За офіційними даними, " + hm(now) + ".", now);
         }
+        boolean alert = o != null && (o.active || was && clears > 0 && clears < 2);
+        String log = p.getString("quiet", "");
+        // Перший запуск після оновлення: час останнього відбою вже відомий.
+        if (log.isEmpty() && p.getLong("clear", 0) > 0 && !was) { long t = p.getLong("clear", 0); log = (t - 1000) + ":1;" + t + ":0;"; beat = now; }
+        Quiet q = new Quiet(log);
+        if (o != null) {
+            q.add(alert && o.since > 0 ? Math.min(now, Math.max(o.since, now - 5 * Core.MIN)) : now, alert ? Quiet.ALERT : Quiet.CALM, beat, now);
+            ed.putString("quiet", q.toString()).putLong("beat", now);
+        }
         ed.apply();
+        summary(c, p, q, now);
 
         cur = Core.now(new ArrayList<>(events.values()), now, p.getLong("clear", 0));
         int ring = bell.ring(cur, now);
@@ -212,6 +223,24 @@ final class Engine {
         return (o != null && o.active) || was || cur.level > 0 ? 30_000 : 60_000;
     }
 
+    private static long midnight(long t, int days) {
+        return Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).toLocalDate().plusDays(days).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+    }
+
+    /** Підсумок дня о 23:55. Якщо телефон тоді спав, покажемо вчорашній, щойно зможемо. */
+    private static void summary(Context c, SharedPreferences p, Quiet q, long now) {
+        long today = midnight(now, 0), sent = p.getLong("summary", 0);
+        boolean late = now >= midnight(now, 1) - 5 * Core.MIN;
+        if (late && sent != today) {
+            show(c, DAY, "Підсумок дня", Quiet.text(q.day(today, now)), now);
+            p.edit().putLong("summary", today).apply();
+        } else if (!late && sent < midnight(now, -1)) {
+            Quiet.Day d = q.day(midnight(now, -1), today);
+            if (d.calm + d.alert > 60 * Core.MIN) show(c, DAY, "Підсумок за вчора", Quiet.text(d), now);
+            p.edit().putLong("summary", midnight(now, -1)).apply();
+        }
+    }
+
     private static String title(Core.Event e) {
         String what = e.kind.isEmpty() ? "Загроза" : e.kind;
         if (e.fast()) return what.toUpperCase() + ": " + e.where;
@@ -228,7 +257,7 @@ final class Engine {
 
     // ---- Сповіщення ----
 
-    static final int STATE = 1, CITY = 2, LOUD = 3, CLEAR = 4, LOST_LOUD = 5, LOST_QUIET = 6;
+    static final int STATE = 1, CITY = 2, LOUD = 3, CLEAR = 4, LOST_LOUD = 5, LOST_QUIET = 6, DAY = 7;
 
     static void channels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
@@ -258,10 +287,15 @@ final class Engine {
             title = checked == 0 ? "Підключаюсь…" : cur.top == null ? "У каналах про Дніпро тихо" : title(cur.top);
             text = also() + (cur.top == null ? "" : Core.times(cur.sources) + " о " + hm(cur.top.at) + ". ") + of + (checked == 0 ? "" : ". Перевірено " + hm(checked));
         }
+        // Живий лічильник просто в шторці: скільки триває тиша або тривога.
+        long since = lost.isEmpty() && o != null && checked > 0 ? Math.abs(new Quiet(prefs(c).getString("quiet", "")).since()) : 0;
+        if (since > 0 && !o.active) of = "Без тривоги з " + hm(since);
+        if (since > 0 && !o.active) text = also() + (cur.top == null ? "" : Core.times(cur.sources) + " о " + hm(cur.top.at) + ". ") + of + ". Перевірено " + hm(checked);
         return new Notification.Builder(c, "state").setSmallIcon(R.drawable.n)
                 .setColor(!lost.isEmpty() || cur.level >= Core.CITY ? 0xffff5a3c : 0xff7fb8a4)
                 .setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
-                .setContentIntent(open(c, STATE)).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
+                .setContentIntent(open(c, STATE)).setOngoing(true).setOnlyAlertOnce(true)
+                .setShowWhen(since > 0).setUsesChronometer(since > 0).setWhen(since > 0 ? since : now)
                 .setVisibility(Notification.VISIBILITY_PUBLIC).build();
     }
 
@@ -271,10 +305,10 @@ final class Engine {
         nm.cancel(id); // інакше повтор того самого сповіщення може пройти без звуку
         if (id == LOUD) nm.cancel(CITY);
         nm.notify(id, new Notification.Builder(c, id == LOUD ? "loud1" : id == CITY ? "city" : id == LOST_LOUD ? "lost" : "quiet")
-                .setSmallIcon(R.drawable.n).setColor(id == CLEAR ? 0xff7fb8a4 : 0xffff5a3c)
+                .setSmallIcon(R.drawable.n).setColor(id == CLEAR || id == DAY ? 0xff7fb8a4 : 0xffff5a3c)
                 .setContentTitle(title).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body))
                 .setCategory(id == LOUD ? Notification.CATEGORY_ALARM : Notification.CATEGORY_STATUS)
-                .setWhen(when).setShowWhen(true).setTimeoutAfter((id == CLEAR ? 60 : 30) * Core.MIN)
+                .setWhen(when).setShowWhen(true).setTimeoutAfter((id == DAY ? 600 : id == CLEAR ? 60 : 30) * Core.MIN)
                 .setContentIntent(open(c, id)).setAutoCancel(true)
                 .setVisibility(Notification.VISIBILITY_PUBLIC).build());
     }
@@ -331,12 +365,27 @@ final class Engine {
             String name = "";
             for (int i = 0; i < 3; i++) if (CH[i].equals(e.src)) name = CH_NAMES[i];
             ev.put(new JSONObject().put("at", e.at).put("level", e.level).put("kind", e.kind).put("where", e.where).put("src", name)
-                    .put("link", link(e)).put("old", e.at < clear));
+                    .put("link", link(e)).put("old", e.at < clear - 2 * Core.MIN).put("paths", new JSONArray(e.paths)).put("cont", e.cont)
+                    .put("live", now - e.at <= Core.ttl(e) && e.at >= clear - 2 * Core.MIN));
         }
         j.put("events", ev);
+        Quiet q = new Quiet(prefs(c).getString("quiet", ""));
+        j.put("since", q.since());
+        JSONArray days = new JSONArray();
+        for (int i = 0; i > -7; i--) {
+            long a = midnight(now, i), b = Math.min(now, midnight(now, i + 1));
+            Quiet.Day x = q.day(a, b);
+            if (x.calm + x.alert == 0) continue;
+            JSONArray parts = new JSONArray();
+            for (long[] y : x.parts) parts.put(new JSONArray(new long[]{y[0], y[1], y[2]}));
+            days.put(new JSONObject().put("from", a).put("to", midnight(now, i + 1)).put("text", Quiet.text(x)).put("calm", Quiet.len(x.calm)).put("parts", parts));
+        }
+        j.put("days", days);
         Set<String> m = mine(c);
         JSONArray pl = new JSONArray();
         for (Place p : Place.ALL) if (p.zone != 'O' && !p.id.equals("dnipro")) pl.put(new JSONObject().put("id", p.id).put("name", p.name).put("left", p.zone == 'L').put("on", m.contains(p.id)));
-        return j.put("places", pl);
+        JSONObject names = new JSONObject();
+        for (Place[] set : new Place[][]{Place.ALL, Place.OUT}) for (Place p : set) names.put(p.id, p.name);
+        return j.put("names", names).put("places", pl);
     }
 }

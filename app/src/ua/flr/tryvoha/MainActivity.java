@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
                 if (!HOST.equals(r.getUrl().getHost())) return null;
                 try {
                     if ("/index.html".equals(r.getUrl().getPath())) return new WebResourceResponse("text/html", "utf-8", getAssets().open("index.html"));
+                    if ("/map.js".equals(r.getUrl().getPath())) return new WebResourceResponse("text/javascript", "utf-8", getAssets().open("map.js"));
                 } catch (IOException ignored) { }
                 return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
             }
