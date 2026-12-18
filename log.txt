@@ -1,0 +1,40 @@
+12-18 12:41:11.234  3090  3235 I cr_VariationsUtils: Failed reading seed file "/data/user/0/ua.flr.tryvoha/app_webview/variations_seed_new"
+12-18 12:41:11.236  3090  3235 I cr_VariationsUtils: Failed reading seed file "/data/user/0/ua.flr.tryvoha/app_webview/variations_seed"
+12-18 12:41:11.656   521   553 I ActivityManager: Start proc 3301:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {ua.flr.tryvoha/org.chromium.content.app.SandboxedProcessService0:0}
+12-18 12:41:11.803  1046  1046 D CarrierSvcBindHelper: onPackageAdded: ua.flr.tryvoha
+12-18 12:41:12.049  1046  1361 D ImsResolver: maybeAddedImsService, packageName: ua.flr.tryvoha
+12-18 12:41:12.749  1046  1046 D CarrierSvcBindHelper: onPackageModified: ua.flr.tryvoha
+12-18 12:41:12.764  1046  1361 D ImsResolver: maybeAddedImsService, packageName: ua.flr.tryvoha
+12-18 12:41:12.953   837   837 I SafetyLabelChangedBroadcastReceiver: received broadcast packageName: ua.flr.tryvoha, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+12-18 12:41:12.980   521   890 D CoreBackPreview: Window{241a997 u0 ua.flr.tryvoha/ua.flr.tryvoha.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@8ded12c, mPriority=0, mIsAnimationCallback=false}
+12-18 12:41:13.343   521   542 I ActivityTaskManager: Displayed ua.flr.tryvoha/.MainActivity for user 0: +4s46ms
+12-18 12:41:13.388   521  2114 D CoreBackPreview: Window{533461e u0 Splash Screen ua.flr.tryvoha EXITING}: Setting back callback null
+12-18 12:41:13.389   521  1952 W InputManager-JNI: Input channel object '533461e Splash Screen ua.flr.tryvoha (client)' was disposed without first being removed with the input manager!
+12-18 12:41:13.423   521  1952 I ImeTracker: ua.flr.tryvoha:a4ab3c78: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-18 12:41:13.423   521  1952 I ImeTracker: ua.flr.tryvoha:a4ab3c78: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-18 12:41:13.486  1535  1535 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=ua.flr.tryvoha fieldId=0 fieldName=null extras=null}, false)
+12-18 12:41:16.140  3090  3090 V ActivityThread: getPackageInfo() caused update to cached ApplicationInfo for package ua.flr.tryvoha
+12-18 12:41:20.163  1650  1650 I AiAiEcho: AppFetcherImplV2 updateApps package:[ua.flr.tryvoha], userId:[0], reason:[package is added.].
+12-18 12:41:20.959  1650  1650 I AiAiEcho: AppFetcherImpl onPackageChanged ua.flr.tryvoha.
+12-18 12:41:20.960  1650  3843 I AiAiEcho: AppIndexer Package:[ua.flr.tryvoha] UserProfile:[0] Enabled:[true].
+12-18 12:41:20.960  1650  3843 I AiAiEcho: AppFetcherImplV2 updateApps package:[ua.flr.tryvoha], userId:[0], reason:[package is updated.].
+12-18 12:41:23.063  1420  3717 I FontLog : Package ua.flr.tryvoha has no metadata [CONTEXT service_id=132 ]
+12-18 12:41:23.108  1470  3943 I BlockstoreStorage: Clearing Blockstore Data for package ua.flr.tryvoha [CONTEXT service_id=258 ]
+12-18 12:41:33.579   521   824 I ActivityManager: Background started FGS: Allowed [callingPackage: ua.flr.tryvoha; callingUid: 10192; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=ua.flr.tryvoha/.Watch }; code:PROC_STATE_TOP; tempAllowListReason:<,reasonCode:SYSTEM_ALLOW_LISTED,duration:9223372036854775807,callingUid:-1>; targetSdkVersion:34; callerTargetSdkVersion:34; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-18 12:41:33.602  1535  1535 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x12000000 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=ua.flr.tryvoha fieldId=0 fieldName=null extras=null}, false)
+12-18 12:41:43.930   521   521 V ActivityThread: getPackageInfo() caused update to cached ApplicationInfo for package ua.flr.tryvoha
+12-18 12:41:43.981   836   836 V ActivityThread: getPackageInfo() caused update to cached ApplicationInfo for package ua.flr.tryvoha
+12-18 12:42:30.883   521  1952 I ImeTracker: ua.flr.tryvoha:75d38943: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_SAME_WINDOW_FOCUSED_WITHOUT_EDITOR
+12-18 12:42:30.883   521  1952 I ImeTracker: ua.flr.tryvoha:75d38943: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-18 12:42:30.884  1535  1535 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x12000000 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=ua.flr.tryvoha fieldId=0 fieldName=null extras=null}, false)
+12-18 23:56:58.559  3090  4806 W tryvoha : джерело 4
+12-18 23:56:58.559  3090  4806 W tryvoha : java.lang.Exception: дані застигли
+12-18 23:56:58.559  3090  4806 W tryvoha : 	at ua.flr.tryvoha.Official.parse(Official.java:27)
+12-18 23:56:58.559  3090  4806 W tryvoha : 	at ua.flr.tryvoha.Engine.source(Engine.java:108)
+12-18 23:56:58.559  3090  4806 W tryvoha : 	at ua.flr.tryvoha.Engine.lambda$round$0(Engine.java:123)
+12-18 23:56:58.559  3090  4806 W tryvoha : 	at ua.flr.tryvoha.Engine$1.run(D8$$SyntheticClass:0)
+12-18 23:56:58.559  3090  4806 W tryvoha : 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-18 23:56:58.559  3090  4806 W tryvoha : 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-18 23:56:58.559  3090  4806 W tryvoha : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-18 23:56:58.559  3090  4806 W tryvoha : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-18 23:56:58.559  3090  4806 W tryvoha : 	at java.lang.Thread.run(Thread.java:1012)

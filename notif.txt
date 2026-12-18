@@ -1,0 +1,7 @@
+                android.title=String (У каналах про Дніпро тихо)
+                android.showChronometer=Boolean (true)
+                android.text=String (Без тривоги з 12:41. Перевірено 12:41)
+                android.title=String (Serial console enabled)
+                android.text=String (Performance is impacted. To disable, check bootloader.)
+                android.title=String (Configure AT Translated Set 2 keyboard)
+                android.text=String (Tap to select language and layout)

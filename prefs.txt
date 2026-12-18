@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <long name="summary" value="1797458400000" />
+    <long name="fastCity" value="0" />
+    <long name="city" value="0" />
+    <long name="beat" value="1797590554904" />
+    <string name="quiet">1797590494704:0;</string>
+    <long name="fastSeen" value="0" />
+    <long name="rang" value="0" />
+    <boolean name="enabled" value="true" />
+    <long name="seen" value="0" />
+</map>

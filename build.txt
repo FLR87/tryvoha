@@ -1,0 +1,21 @@
+Інструменти: /usr/local/lib/android/sdk/build-tools/37.0.0, /usr/local/lib/android/sdk/platforms/android-36
+Note: src/ua/flr/tryvoha/Engine.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+V3.0 Signer: certificate DN: CN=smoke
+V3.0 Signer: certificate SHA-256 digest: 18f039f9c023fef65475bbf0565dbc4303a2153b04ef53fb90de1db7078ae4e1
+V3.0 Signer: certificate SHA-1 digest: 72a57808ca56879a304507bfdd7c96392316738d
+V3.0 Signer: certificate MD5 digest: f6b577a2f361edd37c31fb98637d2aa1
+package: name='ua.flr.tryvoha' versionCode='1' versionName='1.1' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+minSdkVersion:'26'
+targetSdkVersion:'34'
+uses-permission: name='android.permission.INTERNET'
