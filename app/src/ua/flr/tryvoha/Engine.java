@@ -288,8 +288,8 @@ final class Engine {
             text = also() + (cur.top == null ? "" : Core.times(cur.sources) + " о " + hm(cur.top.at) + ". ") + of + (checked == 0 ? "" : ". Перевірено " + hm(checked));
         }
         // Живий лічильник просто в шторці: скільки триває тиша або тривога.
-        long since = lost.isEmpty() && o != null && checked > 0 ? Math.abs(new Quiet(prefs(c).getString("quiet", "")).since()) : 0;
-        if (since > 0 && !o.active) of = "Без тривоги з " + hm(since);
+        long raw = lost.isEmpty() && o != null && checked > 0 ? new Quiet(prefs(c).getString("quiet", "")).since() : 0, since = Math.abs(raw);
+        if (since > 0 && !o.active) of = (raw < 0 ? "Без тривоги щонайменше з " : "Без тривоги з ") + hm(since);
         if (since > 0 && !o.active) text = also() + (cur.top == null ? "" : Core.times(cur.sources) + " о " + hm(cur.top.at) + ". ") + of + ". Перевірено " + hm(checked);
         return new Notification.Builder(c, "state").setSmallIcon(R.drawable.n)
                 .setColor(!lost.isEmpty() || cur.level >= Core.CITY ? 0xffff5a3c : 0xff7fb8a4)
