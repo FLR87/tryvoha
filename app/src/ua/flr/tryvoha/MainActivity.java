@@ -101,6 +101,8 @@ public class MainActivity extends Activity {
             Watch.kick();
         }
 
+        @JavascriptInterface public void mute(boolean on) { Engine.setMute(c, on); }
+
         /** Тиха година на стільки хвилин. 0 знімає ту, що триває, щоденну теж, але тільки сьогоднішню. */
         @JavascriptInterface public void hush(int min) {
             long now = System.currentTimeMillis();

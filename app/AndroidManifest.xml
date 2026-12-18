@@ -21,6 +21,7 @@
         <service android:name=".Watch" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Постійне спостереження за повітряною небезпекою"/>
         </service>
+        <receiver android:name=".Mute" android:exported="false"/>
         <receiver android:name=".Boot" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>

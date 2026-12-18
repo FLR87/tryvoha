@@ -129,6 +129,19 @@ public class Check {
         is("щоденна скінчилась", Core.hushEnd(T + 9 * H, 0, true, 21 * 60, 7 * 60, 0, z), 0);
         is("щоденну сьогодні зняли", Core.hushEnd(T, 0, true, 21 * 60, 7 * 60, T + 9 * H, z), 0);
 
+        // Кнопка «Замутити»: мовчить усе, навіть балістика на Дніпро
+        Core.Bell w = new Core.Bell(); w.mute = w.hush = true;
+        List<Core.Event> wl = new ArrayList<>(Arrays.asList(ev(M, "мопед на калинову", T), ev(M, "❗️ на Дніпро балістика !!", T)));
+        is("замучено", w.ring(Core.now(wl, T, 0), T) + w.heldFast.where + (w.hit == null), "0Дніпроtrue");
+        is("дрон замучено", w.ring(Core.now(Arrays.asList(ev(M, "мопед на калинову", T)), T, 0), T) + w.held.where, "0Калинова");
+        w.mute = w.hush = false;
+        wl.add(ev(M, "❗️ на Дніпро балістика !!", T + 9 * Core.MIN));
+        is("звук повернувся", w.ring(Core.now(wl, T + 9 * Core.MIN, 0), T + 9 * Core.MIN), 3);
+        is("замутити о 22:00", Core.muteEnd(T, z), T + 10 * H);
+        is("замутити о 3:00", Core.muteEnd(T + 5 * H, z), T + 10 * H);
+        is("замутити о 7:30", Core.muteEnd(T + 19 * H / 2, z), T + 21 * H / 2);
+        is("замутити вдень", Core.muteEnd(T - 8 * H, z), T - 7 * H);
+
         // Рівень зі слів каналу
         is("червоніємо", Core.colour("Дніпро червоніємо 🟥з півдня заходить на місто" + TAIL), 1);
         is("червоний триває", Core.colour("Кружляє між Дніпром і Камʼянським. \nЧервоний триває 🟥" + TAIL), 1);

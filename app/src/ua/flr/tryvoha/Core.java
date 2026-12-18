@@ -340,23 +340,26 @@ final class Core {
         Event hit; String who = "";
         /** Тиха година: дрони не дзвонять, а складаються в held. Балістика й ракети дзвонять завжди. */
         boolean hush; Event held;
+        /** Замучено все: балістика теж не дзвонить, а складається в heldFast. */
+        boolean mute; Event heldFast;
 
         /** Повертає 3 гучно, 2 звичайний звук, 0 мовчки. Балістику рахуємо окремо: дрон над містом не має її заглушити. */
         int ring(Now n, long now) {
             int r = 0;
-            hit = held = null;
+            hit = held = heldFast = null;
             Event f = n.fast, t = n.top;
             if (f != null) {
                 if (f.level == NEAR && again(f, fastSeen, now)) r = NEAR;
                 else if (f.level == CITY && f.at > Math.max(fastCity, fastSeen) + 8 * MIN) r = CITY;
                 if (f.level == NEAR) fastSeen = Math.max(fastSeen, f.at); else fastCity = Math.max(fastCity, f.at);
+                if (r > 0 && mute) { heldFast = f; r = 0; }
                 if (r > 0) { hit = f; who = times(n.fastSources); }
             }
             if (t != null && !t.fast() && t.level == NEAR) {
-                if (again(t, seen, now) && r < NEAR) { if (hush) held = t; else { r = NEAR; hit = t; who = who(n); } }
+                if (again(t, seen, now) && r < NEAR) { if (hush || mute) held = t; else { r = NEAR; hit = t; who = who(n); } }
                 seen = Math.max(seen, t.at);
             }
-            if (t != null && !t.fast() && t.level == CITY && t.at > city + 12 * MIN && now - rang > 8 * MIN && r == 0) { if (hush) held = t; else { r = CITY; hit = t; who = who(n); } }
+            if (t != null && !t.fast() && t.level == CITY && t.at > city + 12 * MIN && now - rang > 8 * MIN && r == 0) { if (hush || mute) held = t; else { r = CITY; hit = t; who = who(n); } }
             if (t != null && !t.fast() && t.level >= CITY) city = Math.max(city, t.at);
             if (r > 0) rang = now;
             return r;
@@ -379,6 +382,14 @@ final class Core {
             if (a <= now && now < b && b != skip) end = Math.max(end, b);
         }
         return end;
+    }
+
+    /** До якого часу глушить кнопка: уночі (20:00-8:00) до восьмої ранку, удень на годину. Завжди вмикається назад сама. */
+    static long muteEnd(long now, ZoneId z) {
+        java.time.ZonedDateTime t = Instant.ofEpochMilli(now).atZone(z);
+        long hour = now + 60 * MIN;
+        if (t.getHour() >= 8 && t.getHour() < 20) return hour;
+        return Math.max(hour, clock(t.toLocalDate().plusDays(t.getHour() >= 20 ? 1 : 0), 480, z));
     }
 
     private static long clock(LocalDate d, int min, ZoneId z) { return d.atTime(min / 60, min % 60).atZone(z).toInstant().toEpochMilli(); }

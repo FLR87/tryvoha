@@ -120,6 +120,21 @@ final class Engine {
         return Core.hushEnd(now, p.getLong("hush", 0), p.getBoolean("hushDaily", false), p.getInt("hushFrom", 780), p.getInt("hushTo", 900), p.getLong("hushSkip", 0), ZoneId.systemDefault());
     }
 
+    /** До якого часу замучено все або 0. */
+    static long mute(Context c, long now) { long t = prefs(c).getLong("mute", 0); return t > now ? t : 0; }
+
+    /** Кнопка «Замутити»: обриває звук, що лунає, і глушить усе, балістику теж. */
+    static synchronized void setMute(Context c, boolean on) {
+        long now = System.currentTimeMillis();
+        SharedPreferences.Editor e = prefs(c).edit().putLong("mute", on ? Core.muteEnd(now, ZoneId.systemDefault()) : 0);
+        if (!on) e.putBoolean("held", false).putBoolean("heldFast", false); // увімкнув сам, тож знає, що відбувається
+        e.commit();
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (on) for (int id : new int[]{LOUD, CITY, LOST_LOUD}) nm.cancel(id);
+        if (enabled(c) && started > 0) nm.notify(STATE, state(c));
+        Watch.kick();
+    }
+
     /** Канал пише «червоний», а офіційно ще ні. Час поста або 0. */
     private static long shaded(Context c, Official o, long now) {
         return shade == 1 && now - shadeAt < 20 * Core.MIN && shadeAt >= prefs(c).getLong("clear", 0) - 2 * Core.MIN && (o == null || !o.level.equals("red")) ? shadeAt : 0;
@@ -212,36 +227,45 @@ final class Engine {
         summary(c, p, q, now);
 
         cur = Core.now(new ArrayList<>(events.values()), now, p.getLong("clear", 0));
-        bell.hush = hush(c, now) > 0;
+        boolean mute = mute(c, now) > 0, quiet = mute || hush(c, now) > 0;
+        bell.mute = mute;
+        bell.hush = quiet;
         int ring = bell.ring(cur, now);
-        boolean held = p.getBoolean("held", false), redNow = red && !wasRed;
+        boolean held = p.getBoolean("held", false), heldFast = p.getBoolean("heldFast", false), redNow = red && !wasRed;
         if (ring > 0) {
             Core.Event e = bell.hit;
             show(c, ring == Core.NEAR ? LOUD : CITY, title(e), bell.who + ", останній пост о " + hm(e.at), e.at);
+        } else if (!mute && heldFast && cur.fast != null) {
+            // Поки було замучено, прилетіла загроза балістики, і вона ще триває.
+            bell.rang = now;
+            show(c, cur.fast.level == Core.NEAR ? LOUD : CITY, title(cur.fast), "Звук знову ввімкнено, загроза триває. " + cap(Core.times(cur.fastSources)) + ", останній пост о " + hm(cur.fast.at), cur.fast.at);
         } else if (!bell.hush && held && cur.top != null && !cur.top.fast() && cur.level >= Core.CITY) {
             // Тиха година скінчилась, а загроза ні: тепер дзвонимо.
             bell.rang = now;
-            show(c, cur.level == Core.NEAR ? LOUD : CITY, title(cur.top), "Тиха година скінчилась, загроза триває. " + cap(Core.who(cur)) + ", останній пост о " + hm(cur.top.at), cur.top.at);
+            show(c, cur.level == Core.NEAR ? LOUD : CITY, title(cur.top), "Тиша скінчилась, загроза триває. " + cap(Core.who(cur)) + ", останній пост о " + hm(cur.top.at), cur.top.at);
         } else if (!bell.hush && (redNow || held && red)) {
             bell.rang = now;
             show(c, CITY, "Червоний рівень у Дніпровському районі", "Офіційно." + (cur.top == null ? "" : " У каналах: " + title(cur.top) + "."), now);
         }
-        if (bell.hush && (bell.held != null || redNow)) {
-            held = true;
-            show(c, HELD, bell.held != null ? title(bell.held) : "Червоний рівень у Дніпровському районі", "Без звуку: тиха година до " + hm(hush(c, now)) + ".", now);
-        } else if (!bell.hush && held) { held = false; c.getSystemService(NotificationManager.class).cancel(HELD); }
-        p.edit().putBoolean("held", held).putLong("rang", bell.rang).putLong("seen", bell.seen).putLong("fastSeen", bell.fastSeen).putLong("city", bell.city).putLong("fastCity", bell.fastCity).apply();
+        if (bell.hush && (bell.held != null || bell.heldFast != null || redNow)) {
+            if (bell.heldFast != null) heldFast = true;
+            if (bell.held != null || redNow) held = true;
+            show(c, HELD, bell.heldFast != null ? title(bell.heldFast) : bell.held != null ? title(bell.held) : "Червоний рівень у Дніпровському районі", mute ? "Без звуку: замучено до " + hm(mute(c, now)) + "." : "Без звуку: тиха година до " + hm(hush(c, now)) + ".", now);
+        } else if (!bell.hush && (held || heldFast)) { held = false; c.getSystemService(NotificationManager.class).cancel(HELD); }
+        if (!mute) heldFast = false;
+        p.edit().putBoolean("held", held).putBoolean("heldFast", heldFast).putLong("rang", bell.rang).putLong("seen", bell.seen).putLong("fastSeen", bell.fastSeen).putLong("city", bell.city).putLong("fastCity", bell.fastCity).apply();
 
         String lost = lost(now);
-        boolean said = p.getBoolean("lostSaid", false);
+        // Звʼязок зник, поки було замучено: коли звук повернеться, скажемо ще раз.
+        boolean said = p.getBoolean("lostSaid", false) && !(!mute && p.getBoolean("lostMuted", false));
         if (!lost.isEmpty() && !said) {
             // Уночі в тиші не будимо через роутер, але під час тривоги мовчати не можна.
-            show(c, was || cur.level >= Core.CITY ? LOST_LOUD : LOST_QUIET, "ЗВʼЯЗОК УТРАЧЕНО", cap(lost) + ". Покладайся на сирену.", now);
-            p.edit().putBoolean("lostSaid", true).apply();
-        } else if (lost.isEmpty() && said) {
+            show(c, !mute && (was || cur.level >= Core.CITY) ? LOST_LOUD : LOST_QUIET, "ЗВʼЯЗОК УТРАЧЕНО", cap(lost) + ". Покладайся на сирену.", now);
+            p.edit().putBoolean("lostSaid", true).putBoolean("lostMuted", mute).apply();
+        } else if (lost.isEmpty() && p.getBoolean("lostSaid", false)) {
             c.getSystemService(NotificationManager.class).cancel(LOST_LOUD);
             c.getSystemService(NotificationManager.class).cancel(LOST_QUIET);
-            p.edit().putBoolean("lostSaid", false).apply();
+            p.edit().putBoolean("lostSaid", false).putBoolean("lostMuted", false).apply();
         }
         if (started == 0 || !enabled(c)) return 60_000; // службу вимкнули посеред кола
         checked = now;
@@ -318,11 +342,13 @@ final class Engine {
         if (since > 0 && !o.active) of = (raw < 0 ? "Без тривоги щонайменше з " : "Без тривоги з ") + hm(since);
         if (since > 0 && !o.active) text = also() + (cur.top == null ? "" : Core.who(cur) + " о " + hm(cur.top.at) + ". ") + of + ". Перевірено " + hm(checked);
         long hush = hush(c, now);
-        if (hush > 0) text = "Тиха година до " + hm(hush) + ". " + text;
+        long mute = mute(c, now);
+        if (mute > 0) text = "УСЕ ЗАМУЧЕНО до " + hm(mute) + ", балістику теж. " + text;
+        else if (hush > 0) text = "Тиха година до " + hm(hush) + ". " + text;
         return new Notification.Builder(c, "state").setSmallIcon(R.drawable.n)
                 .setColor(!lost.isEmpty() || cur.level >= Core.CITY ? 0xffff5a3c : 0xff7fb8a4)
                 .setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
-                .setContentIntent(open(c, STATE)).setOngoing(true).setOnlyAlertOnce(true)
+                .setContentIntent(open(c, STATE)).addAction(button(c, mute == 0)).setOngoing(true).setOnlyAlertOnce(true)
                 .setShowWhen(since > 0).setUsesChronometer(since > 0).setWhen(since > 0 ? since : now)
                 .setVisibility(Notification.VISIBILITY_PUBLIC).build();
     }
@@ -332,13 +358,22 @@ final class Engine {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.cancel(id); // інакше повтор того самого сповіщення може пройти без звуку
         if (id == LOUD) nm.cancel(CITY);
-        nm.notify(id, new Notification.Builder(c, id == LOUD ? "loud1" : id == CITY ? "city" : id == LOST_LOUD ? "lost" : "quiet")
+        Notification.Builder b = new Notification.Builder(c, id == LOUD ? "loud1" : id == CITY ? "city" : id == LOST_LOUD ? "lost" : "quiet")
                 .setSmallIcon(R.drawable.n).setColor(id == CLEAR || id == DAY ? 0xff7fb8a4 : 0xffff5a3c)
                 .setContentTitle(title).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body))
                 .setCategory(id == LOUD ? Notification.CATEGORY_ALARM : Notification.CATEGORY_STATUS)
                 .setWhen(when).setShowWhen(true).setTimeoutAfter((id == DAY ? 600 : id == CLEAR ? 60 : 30) * Core.MIN)
                 .setContentIntent(open(c, id)).setAutoCancel(true)
-                .setVisibility(Notification.VISIBILITY_PUBLIC).build());
+                .setVisibility(Notification.VISIBILITY_PUBLIC);
+        if (id == LOUD || id == CITY || id == LOST_LOUD) b.addAction(button(c, true));
+        nm.notify(id, b.build());
+    }
+
+    private static Notification.Action button(Context c, boolean on) {
+        PendingIntent pi = PendingIntent.getBroadcast(c, on ? 11 : 12, new Intent(c, Mute.class).setAction(on ? "on" : "off"), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        long now = System.currentTimeMillis(), end = Core.muteEnd(now, ZoneId.systemDefault());
+        String label = !on ? "Увімкнути звук" : end - now <= 60 * Core.MIN ? "Замутити на годину" : "Замутити до " + hm(end);
+        return new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, R.drawable.n), label, pi).build();
     }
 
     private static PendingIntent open(Context c, int code) {
@@ -378,7 +413,7 @@ final class Engine {
         if (cur.top != null) j.put("title", title(cur.top)).put("also", also()).put("sources", Core.who(cur)).put("at", cur.top.at);
         Official o = merged();
         if (o != null) j.put("official", new JSONObject().put("active", o.active).put("level", o.level).put("since", o.since));
-        j.put("shade", shaded(c, o, now)).put("hush", hush(c, now)).put("daily", prefs(c).getBoolean("hushDaily", false))
+        j.put("shade", shaded(c, o, now)).put("hush", hush(c, now)).put("mute", mute(c, now)).put("muteTo", Core.muteEnd(now, ZoneId.systemDefault())).put("daily", prefs(c).getBoolean("hushDaily", false))
                 .put("from", prefs(c).getInt("hushFrom", 780)).put("to", prefs(c).getInt("hushTo", 900));
         JSONArray src = new JSONArray();
         for (int i = 0; i < 6; i++) {

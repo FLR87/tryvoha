@@ -45,6 +45,7 @@ summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var
 @media(prefers-reduced-motion:reduce){#map .run{display:none}}
 #ways li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}#ways span:last-child{color:var(--mut);white-space:nowrap}
 #days li{padding:10px 0}#days div{display:flex;justify-content:space-between;gap:12px}#days svg{display:block;width:100%;height:18px;margin:6px 0 4px;border-radius:4px}
+#mute{margin:14px 0 0;padding:18px;border-radius:12px;background:#f1ede4;color:#16110a}#mute b{display:block;font-size:26px;line-height:1.1}#mute button{width:100%;min-height:56px;background:#16110a;color:#f1ede4;border-color:#16110a;font-weight:700}
 #shade,#hush{margin:10px 0 0;padding:14px 18px;border-radius:12px;background:var(--card)}#shade{border:1px solid var(--red)}#hush{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--calm)}#hush button{flex:none}
 .time{display:flex;align-items:center;gap:8px;margin:8px 0}.time input{flex:1;min-width:0;color-scheme:dark}#hd[aria-pressed=true]{background:var(--calm);border-color:var(--calm);color:#0d1a16;font-weight:700}#hd{width:100%}
 [hidden]{display:none!important}
@@ -53,7 +54,9 @@ summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var
 <body><main>
 <h1>Тривога · Дніпро</h1>
 <section id="lost" role="alert" hidden><b>ЗВʼЯЗОК УТРАЧЕНО</b><p id="lostt"></p></section>
+<section id="mute" hidden><b id="mutet"></b><p>Не дзвонить нічого, балістика теж. Покладайся на сирену.</p><button id="mx">Увімкнути звук</button></section>
 <section id="now" aria-live="polite"><b id="t">Завантажую…</b><p id="s"></p></section>
+<button class="big" id="mb" hidden></button>
 <section id="off"><i></i><span id="o"></span></section>
 <section id="shade" hidden></section>
 <section id="hush" hidden><span id="husht"></span><button id="hx">Зняти</button></section>
@@ -79,12 +82,12 @@ summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var
 <ul id="src"></ul>
 
 <h2>Мій район</h2>
-<p class="mut">Загроза цим місцям дзвонить гучно навіть у беззвучному режимі, крім тихої години. Балістика на Дніпро дзвонить так завжди. Решта міста: звичайний звук.</p>
+<p class="mut">Загроза цим місцям дзвонить гучно навіть у беззвучному режимі, крім тихої години. Балістика на Дніпро дзвонить так завжди, поки не натиснеш «Замутити». Решта міста: звичайний звук.</p>
 <div class="chips" id="left" role="group" aria-label="Лівий берег"></div>
 <details><summary>Решта міста</summary><div class="chips" id="rest" role="group" aria-label="Решта міста"></div></details>
 
 <h2>Тиха година</h2>
-<p class="mut">Дрони, навіть біля тебе, показую без звуку. Балістика й ракети на Дніпро дзвонять завжди. Якщо загроза ще триває, коли тиша скінчиться, подзвоню.</p>
+<p class="mut">Дрони, навіть біля тебе, показую без звуку. Балістика й ракети на Дніпро дзвонять і тоді. Зовсім усе глушить кнопка «Замутити» вгорі. Якщо загроза ще триває, коли тиша скінчиться, подзвоню.</p>
 <div class="two"><button id="h1">На 1 годину</button><button id="h2">На 2 години</button></div>
 <p class="mut">Або щодня в той самий час:</p>
 <div class="time"><input type="time" id="hf" aria-label="Початок"><span>до</span><input type="time" id="ht" aria-label="Кінець"></div>
@@ -211,7 +214,8 @@ function draw(){
   $('off').className=!o?'':o.active?(o.level||'on'):'no';
   $('o').textContent=!o?'Офіційних даних ще немає':!o.active?'Офіційно: тривоги в Дніпровському районі немає':'Офіційно: '+({red:'червона ',yellow:'жовта '}[o.level]||'')+'тривога в Дніпровському районі'+(o.since?' з '+hm(o.since):'');
   $('shade').hidden=!run||!!lost||!d.shade;if(d.shade)$('shade').textContent='Дніпро Alerts о '+hm(d.shade)+' пише: червоний рівень. Офіційно '+(!o?'даних немає':!o.active?'тривоги ще немає':o.level==='yellow'?'ще жовтий':'рівень не вказано')+'.';
-  $('hush').hidden=!run||!d.hush;if(d.hush)$('husht').textContent='Тиха година до '+hm(d.hush)+'. Дзвонить тільки балістика й ракети.';
+  $('mute').hidden=!run||!d.mute;if(d.mute)$('mutet').textContent='Замучено до '+hm(d.mute);$('mb').hidden=!run||!!d.mute;if(d.muteTo)$('mb').textContent='Замутити все '+(d.muteTo-d.now<=36e5?'на годину':'до '+hm(d.muteTo));
+  $('hush').hidden=!run||!d.hush||!!d.mute;if(d.hush)$('husht').textContent='Тиха година до '+hm(d.hush)+'. Дзвонить тільки балістика й ракети.';
   const hv=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
   for(const [i,m] of [['hf',d.from],['ht',d.to]])if(document.activeElement!==$(i))$(i).value=hv(m);
   $('hd').setAttribute('aria-pressed',d.daily);$('hd').textContent=d.daily?'Щодня: увімкнено':'Щодня: вимкнено';
@@ -238,6 +242,7 @@ if(A){
   $('tl').onclick=()=>A.test(true);$('tc').onclick=()=>A.test(false);
   $('tok').onsubmit=e=>{e.preventDefault();const v=$('tokv').value.trim();if(!v)return;A.token(v);$('tokv').value='';draw()};
   const mins=i=>{const v=$(i).value.split(':');return v.length<2?-1:v[0]*60+ +v[1]},daily=on=>{if(mins('hf')>=0&&mins('ht')>=0&&(mins('hf')!==mins('ht')||!on))A.daily(on,mins('hf'),mins('ht'));draw()};
+  $('mb').onclick=()=>{A.mute(true);draw()};$('mx').onclick=()=>{A.mute(false);draw()};
   $('h1').onclick=()=>{A.hush(60);draw()};$('h2').onclick=()=>{A.hush(120);draw()};$('hx').onclick=()=>{A.hush(0);draw()};
   $('hd').onclick=()=>daily($('hd').getAttribute('aria-pressed')!=='true');
   for(const i of ['hf','ht'])$(i).onchange=()=>daily($('hd').getAttribute('aria-pressed')==='true');
