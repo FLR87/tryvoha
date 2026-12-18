@@ -77,7 +77,8 @@ public class Check {
 
         // Стан: джерела, давність, відбій
         List<Core.Event> l = new ArrayList<>(Arrays.asList(ev(M, "Мопед на Перемогу", T), ev(A, "Дрон на Ігрень", T + 60_000), ev(P, "🏍 Реактивний БпЛА над Дніпром.", T + 30_000)));
-        is("джерела", Core.now(l, T + 2 * Core.MIN, 0).sources, 3);
+        is("джерела", Core.who(Core.now(l, T + 2 * Core.MIN, 0)), "пише 1 джерело, а про місто загалом 3");
+        is("джерела про те саме", Core.who(Core.now(Arrays.asList(ev(M, "мопед на Слобожанське", T), ev(A, "Реактивний на Слобожанське", T), ev(P, "🏍 БпЛА курсом на Дніпро.", T)), T, 0)), "пишуть 2 джерела, а про місто загалом 3");
         is("рівень", Core.now(l, T + 2 * Core.MIN, 0).level, 2);
         is("давність", Core.now(l, T + 12 * Core.MIN, 0).level, 0);
         is("після відбою", Core.now(l, T + 5 * Core.MIN, T + 4 * Core.MIN).level, 0);
@@ -107,6 +108,39 @@ public class Check {
         is("та сама балістика мовчки", b.ring(Core.now(m, T + 17 * Core.MIN, 0), T + 17 * Core.MIN), 0);
         m.add(ev(M, "❗️ балістика на Дніпро.", T + 18 * Core.MIN));
         is("полетіла на Дніпро: гучно", b.ring(Core.now(m, T + 18 * Core.MIN, 0), T + 18 * Core.MIN), 3);
+
+        // Тиха година: дрони мовчки, балістика дзвонить
+        Core.Bell h = new Core.Bell(); h.hush = true;
+        List<Core.Event> hl = new ArrayList<>(Arrays.asList(ev(M, "мопед на калинову", T)));
+        is("дрон у тиху годину", h.ring(Core.now(hl, T, 0), T) + (h.held == null ? "" : h.held.where), "0Калинова");
+        hl.add(ev(P, "☄️ Загроза застосування балістичного озброєння з півдня.", T + Core.MIN));
+        hl.add(ev(M, "мопед на янтарну", T + 10 * Core.MIN));
+        is("балістика в тиху годину", h.ring(Core.now(hl, T + 10 * Core.MIN, 0), T + 10 * Core.MIN) + h.hit.where, "2з півдня");
+        hl.add(ev(M, "❗️ на Дніпро балістика !!", T + 11 * Core.MIN));
+        is("балістика на Дніпро в тиху годину", h.ring(Core.now(hl, T + 11 * Core.MIN, 0), T + 11 * Core.MIN), 3);
+        java.time.ZoneId z = java.time.ZoneId.of("Europe/Kiev"); // T: 22:00 у Києві
+        long H = 60 * Core.MIN;
+        is("немає тихої години", Core.hushEnd(T, 0, false, 780, 900, 0, z), 0);
+        is("разова", Core.hushEnd(T, T + H, false, 780, 900, 0, z), T + H);
+        is("разова минула", Core.hushEnd(T, T - 1, false, 780, 900, 0, z), 0);
+        is("щоденна вдень, а зараз вечір", Core.hushEnd(T, 0, true, 780, 900, 0, z), 0);
+        is("щоденна через північ", Core.hushEnd(T, 0, true, 21 * 60, 7 * 60, 0, z), T + 9 * H);
+        is("щоденна після півночі", Core.hushEnd(T + 4 * H, 0, true, 21 * 60, 7 * 60, 0, z), T + 9 * H);
+        is("щоденна скінчилась", Core.hushEnd(T + 9 * H, 0, true, 21 * 60, 7 * 60, 0, z), 0);
+        is("щоденну сьогодні зняли", Core.hushEnd(T, 0, true, 21 * 60, 7 * 60, T + 9 * H, z), 0);
+
+        // Рівень зі слів каналу
+        is("червоніємо", Core.colour("Дніпро червоніємо 🟥з півдня заходить на місто" + TAIL), 1);
+        is("червоний триває", Core.colour("Кружляє між Дніпром і Камʼянським. \nЧервоний триває 🟥" + TAIL), 1);
+        is("не наш", Core.colour("Синельникове червоний 🟥.\n\nДніпро жовтогарячий 🟧." + TAIL), -1);
+        is("жовтий", Core.colour("Дорозвідка. Жовтий 🟨 з 18:30." + TAIL), -1);
+        is("чужий червоний", Core.colour("Павлоград червоний 🟥" + TAIL), 0);
+        is("Жовті Води", Core.colour("Жовті Води червоний 🟥" + TAIL), 0);
+        is("місце реченням раніше", Core.colour("Пішов в бік аеропорту. Червоний 🟥." + TAIL), 1);
+        is("червоне місто, жовта область", Core.colour("Дніпро, Самар червоніємо 🟥\nРешта області жовтий 🟨" + TAIL), 1);
+        is("сусіди червоні, ми ні", Core.colour("Дніпро помаранчевий 🟧, Кам'янське червоний 🟥" + TAIL), -1);
+        is("без кольору", Core.colour("Проліт правобережжям у напрямку Лівобережжя. Іде дуже низько" + TAIL), 0);
+        post(A, "Одне біля Солоне. Маневрує." + TAIL, "1  | Солоне");
 
         // Маршрути для мапи
         way(M, "⚠️мопед перелітає на Обухівку —> Лівобережний —> Караван.", "[>obuh>lb3>karav]");

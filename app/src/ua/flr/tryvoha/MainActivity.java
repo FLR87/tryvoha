@@ -101,6 +101,26 @@ public class MainActivity extends Activity {
             Watch.kick();
         }
 
+        /** Тиха година на стільки хвилин. 0 знімає ту, що триває, щоденну теж, але тільки сьогоднішню. */
+        @JavascriptInterface public void hush(int min) {
+            long now = System.currentTimeMillis();
+            SharedPreferences.Editor e = Engine.prefs(c).edit();
+            if (min > 0) e.putLong("hush", now + Math.min(min, 180) * Core.MIN);
+            else {
+                e.putLong("hush", 0).commit();
+                long end = Engine.hush(c, now);
+                e = Engine.prefs(c).edit().putLong("hushSkip", end);
+            }
+            e.commit();
+            Watch.kick();
+        }
+
+        @JavascriptInterface public void daily(boolean on, int from, int to) {
+            if (from < 0 || from > 1439 || to < 0 || to > 1439) return;
+            Engine.prefs(c).edit().putBoolean("hushDaily", on).putInt("hushFrom", from).putInt("hushTo", to).putLong("hushSkip", 0).commit();
+            Watch.kick();
+        }
+
         @JavascriptInterface public void token(String t) {
             Engine.prefs(c).edit().putString("token", t.trim()).commit();
             Watch.kick();

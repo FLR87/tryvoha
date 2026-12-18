@@ -45,7 +45,8 @@ final class Engine {
     private static final String[] err = new String[6];
     private static final Official[] official = new Official[3];
     private static long started, checked;
-    private static int clears;
+    private static int clears, shade;
+    private static long shadeId, shadeAt;
     private static Core.Now cur = new Core.Now();
     private static ExecutorService pool;
 
@@ -93,6 +94,10 @@ final class Engine {
             for (Core.Post p : posts) {
                 last[i] = Math.max(last[i], p.id);
                 postAt[i] = Math.max(postAt[i], p.at);
+                if (CH[i].equals(Core.ALERTS) && p.id >= shadeId) {
+                    int k = Core.colour(p.text);
+                    if (k != 0 || p.id == shadeId) { shade = k; shadeId = p.id; shadeAt = p.at; }
+                }
                 String key = CH[i] + ":" + p.id;
                 Core.Event e = now - p.at > 180 * Core.MIN ? null : Core.parse(CH[i], p, mine);
                 if (e == null) events.remove(key); else events.put(key, e);
@@ -107,6 +112,17 @@ final class Engine {
         long now = System.currentTimeMillis();
         Official o = Official.parse(i, body, mod[0], now);
         synchronized (Engine.class) { official[i] = o; off[i] = now; ok[3 + i] = now; err[3 + i] = null; }
+    }
+
+    /** Кінець тихої години або 0. */
+    static long hush(Context c, long now) {
+        SharedPreferences p = prefs(c);
+        return Core.hushEnd(now, p.getLong("hush", 0), p.getBoolean("hushDaily", false), p.getInt("hushFrom", 780), p.getInt("hushTo", 900), p.getLong("hushSkip", 0), ZoneId.systemDefault());
+    }
+
+    /** Канал пише «червоний», а офіційно ще ні. Час поста або 0. */
+    private static long shaded(Context c, Official o, long now) {
+        return shade == 1 && now - shadeAt < 20 * Core.MIN && shadeAt >= prefs(c).getLong("clear", 0) - 2 * Core.MIN && (o == null || !o.level.equals("red")) ? shadeAt : 0;
     }
 
     /** Одне коло опитування. Повертає паузу до наступного. */
@@ -196,15 +212,25 @@ final class Engine {
         summary(c, p, q, now);
 
         cur = Core.now(new ArrayList<>(events.values()), now, p.getLong("clear", 0));
+        bell.hush = hush(c, now) > 0;
         int ring = bell.ring(cur, now);
+        boolean held = p.getBoolean("held", false), redNow = red && !wasRed;
         if (ring > 0) {
             Core.Event e = bell.hit;
-            show(c, ring == Core.NEAR ? LOUD : CITY, title(e), Core.times(bell.sources) + ", останній пост о " + hm(e.at), e.at);
-        } else if (red && !wasRed) {
+            show(c, ring == Core.NEAR ? LOUD : CITY, title(e), bell.who + ", останній пост о " + hm(e.at), e.at);
+        } else if (!bell.hush && held && cur.top != null && !cur.top.fast() && cur.level >= Core.CITY) {
+            // Тиха година скінчилась, а загроза ні: тепер дзвонимо.
+            bell.rang = now;
+            show(c, cur.level == Core.NEAR ? LOUD : CITY, title(cur.top), "Тиха година скінчилась, загроза триває. " + cap(Core.who(cur)) + ", останній пост о " + hm(cur.top.at), cur.top.at);
+        } else if (!bell.hush && (redNow || held && red)) {
             bell.rang = now;
             show(c, CITY, "Червоний рівень у Дніпровському районі", "Офіційно." + (cur.top == null ? "" : " У каналах: " + title(cur.top) + "."), now);
         }
-        p.edit().putLong("rang", bell.rang).putLong("seen", bell.seen).putLong("fastSeen", bell.fastSeen).putLong("city", bell.city).putLong("fastCity", bell.fastCity).apply();
+        if (bell.hush && (bell.held != null || redNow)) {
+            held = true;
+            show(c, HELD, bell.held != null ? title(bell.held) : "Червоний рівень у Дніпровському районі", "Без звуку: тиха година до " + hm(hush(c, now)) + ".", now);
+        } else if (!bell.hush && held) { held = false; c.getSystemService(NotificationManager.class).cancel(HELD); }
+        p.edit().putBoolean("held", held).putLong("rang", bell.rang).putLong("seen", bell.seen).putLong("fastSeen", bell.fastSeen).putLong("city", bell.city).putLong("fastCity", bell.fastCity).apply();
 
         String lost = lost(now);
         boolean said = p.getBoolean("lostSaid", false);
@@ -257,7 +283,7 @@ final class Engine {
 
     // ---- Сповіщення ----
 
-    static final int STATE = 1, CITY = 2, LOUD = 3, CLEAR = 4, LOST_LOUD = 5, LOST_QUIET = 6, DAY = 7;
+    static final int STATE = 1, CITY = 2, LOUD = 3, CLEAR = 4, LOST_LOUD = 5, LOST_QUIET = 6, DAY = 7, HELD = 8;
 
     static void channels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
@@ -285,12 +311,14 @@ final class Engine {
         if (!lost.isEmpty()) { title = "ЗВʼЯЗОК УТРАЧЕНО"; text = cap(lost) + ". Покладайся на сирену."; }
         else {
             title = checked == 0 ? "Підключаюсь…" : cur.top == null ? "У каналах про Дніпро тихо" : title(cur.top);
-            text = also() + (cur.top == null ? "" : Core.times(cur.sources) + " о " + hm(cur.top.at) + ". ") + of + (checked == 0 ? "" : ". Перевірено " + hm(checked));
+            text = also() + (cur.top == null ? "" : Core.who(cur) + " о " + hm(cur.top.at) + ". ") + of + (checked == 0 ? "" : ". Перевірено " + hm(checked));
         }
         // Живий лічильник просто в шторці: скільки триває тиша або тривога.
         long raw = lost.isEmpty() && o != null && checked > 0 ? new Quiet(prefs(c).getString("quiet", "")).since() : 0, since = Math.abs(raw);
         if (since > 0 && !o.active) of = (raw < 0 ? "Без тривоги щонайменше з " : "Без тривоги з ") + hm(since);
-        if (since > 0 && !o.active) text = also() + (cur.top == null ? "" : Core.times(cur.sources) + " о " + hm(cur.top.at) + ". ") + of + ". Перевірено " + hm(checked);
+        if (since > 0 && !o.active) text = also() + (cur.top == null ? "" : Core.who(cur) + " о " + hm(cur.top.at) + ". ") + of + ". Перевірено " + hm(checked);
+        long hush = hush(c, now);
+        if (hush > 0) text = "Тиха година до " + hm(hush) + ". " + text;
         return new Notification.Builder(c, "state").setSmallIcon(R.drawable.n)
                 .setColor(!lost.isEmpty() || cur.level >= Core.CITY ? 0xffff5a3c : 0xff7fb8a4)
                 .setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
@@ -347,9 +375,11 @@ final class Engine {
         long now = System.currentTimeMillis(), clear = prefs(c).getLong("clear", 0);
         JSONObject j = new JSONObject().put("now", now).put("checked", checked).put("running", started > 0)
                 .put("enabled", enabled(c)).put("lost", started == 0 ? "" : lost(now)).put("level", cur.level).put("token", !token(c).isEmpty());
-        if (cur.top != null) j.put("title", title(cur.top)).put("also", also()).put("sources", Core.times(cur.sources)).put("at", cur.top.at);
+        if (cur.top != null) j.put("title", title(cur.top)).put("also", also()).put("sources", Core.who(cur)).put("at", cur.top.at);
         Official o = merged();
         if (o != null) j.put("official", new JSONObject().put("active", o.active).put("level", o.level).put("since", o.since));
+        j.put("shade", shaded(c, o, now)).put("hush", hush(c, now)).put("daily", prefs(c).getBoolean("hushDaily", false))
+                .put("from", prefs(c).getInt("hushFrom", 780)).put("to", prefs(c).getInt("hushTo", 900));
         JSONArray src = new JSONArray();
         for (int i = 0; i < 6; i++) {
             if (i == 5 && token(c).isEmpty()) continue;
