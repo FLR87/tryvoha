@@ -1,0 +1,27 @@
+name: Проба
+on:
+  push:
+    branches: [probe]
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          openssl ecparam -name prime256v1 -genkey -noout -out /tmp/k.pem
+          openssl req -new -x509 -key /tmp/k.pem -days 99 -subj /CN=smoke -out app/cert.pem
+          mkdir -p o
+          VERSION=1 SIGN_KEY=$(openssl pkcs8 -topk8 -nocrypt -in /tmp/k.pem -outform DER | base64 -w0) bash app/build.sh 2>&1 | tee o/build.txt
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: {api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, script: bash tools/smoke.sh}
+      - if: always()
+        run: |
+          mkdir -p o; date > o/done.txt; cd o
+          git init -q -b probe-log; git config user.name bot; git config user.email bot@users.noreply.github.com
+          git add .; git commit -qm log
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" probe-log
