@@ -34,7 +34,7 @@ def setup(apk, online=True):
     sh('pm grant %s android.permission.POST_NOTIFICATIONS; dumpsys deviceidle whitelist +%s; dumpsys battery unplug' % (P, P))
     for x in ('wifi', 'data'): sh('svc %s %s' % (x, 'enable' if online else 'disable'))
     time.sleep(8 if online else 4)
-    u = re.search(r'userId=(\d+)', sh('dumpsys package ' + P))[1]
+    u = sh('stat -c %u /data/data/' + P).strip()
     d = '/data/data/%s/shared_prefs' % P
     sh("mkdir -p %s; echo '<map><boolean name=\"enabled\" value=\"true\" /></map>' > %s/tryvoha.xml; chown -R %s:%s %s; chmod 771 %s; chmod 660 %s/tryvoha.xml; restorecon -R %s" % (d, d, u, u, d, d, d, d))
     sh('logcat -c'); sh('am start -W -n %s/.MainActivity' % P); time.sleep(30)
