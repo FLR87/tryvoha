@@ -11,15 +11,19 @@ import android.content.SharedPreferences;
 import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
+import android.os.SystemClock;
 import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -45,7 +49,18 @@ final class Engine {
     private static final String[] err = new String[6];
     private static final Official[] official = new Official[3];
     private static long started, checked;
-    private static int clears;
+    private static int shade, gen;
+    private static final Core.Clear clear = new Core.Clear();
+    /** Текст останнього відомого поста: поки він той самий, розбирати нема чого. */
+    private static final String[] lastText = new String[3];
+    /** Попередні відповіді офіційних джерел, щоб питати «чи змінилось». */
+    private static final Reply[] tags = new Reply[3];
+    /** Коли джерело можна питати знову (elapsedRealtime). Klymenko оновлює файл раз на хвилину, а в alerts.in.ua стеля 12 запитів на хвилину. */
+    private static final long[] next = new long[6], EVERY = {0, 0, 0, 0, 25_000, 10_000};
+    private static long beatAt;
+    private static boolean made;
+    private static String sig = "", shown = "";
+    private static long shadeId, shadeAt;
     private static Core.Now cur = new Core.Now();
     private static ExecutorService pool;
 
@@ -54,45 +69,75 @@ final class Engine {
     static Set<String> mine(Context c) { return new HashSet<>(prefs(c).getStringSet("mine", Core.DEFAULT_MINE)); }
     private static String token(Context c) { return prefs(c).getString("token", ""); }
 
-    static synchronized void reset() { events.clear(); for (int i = 0; i < 3; i++) last[i] = 0; }
+    /** Новий токен: спитати alerts.in.ua одразу. */
+    static void token() { next[5] = 0; }
+
+    static synchronized void reset() { gen++; events.clear(); for (int i = 0; i < 3; i++) last[i] = 0; }
 
     // ---- Завантаження ----
 
-    private static String get(String url, String token) throws IOException { return get(url, token, new long[1]); }
+    private static final class Reply { String body, token, etag, stamp; long modified, at; }
 
-    private static String get(String url, String token, long[] modified) throws IOException {
+    /**
+     * @param old попередня відповідь: якщо відтоді нічого не змінилось, повертаємо її саму
+     * Зʼєднання навмисно не закриваємо після вдалої відповіді: нове щоразу коштує пару десятків пакетів і шифрування з нуля.
+     */
+    private static Reply get(String url, String token, Reply old) throws IOException {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setConnectTimeout(8000);
         h.setReadTimeout(8000);
         h.setUseCaches(false);
         h.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) Tryvoha/1");
         if (token != null) h.setRequestProperty("Authorization", "Bearer " + token);
+        // Раз на 10 хвилин усе одно беремо повністю, про всяк випадок.
+        long up = SystemClock.elapsedRealtime();
+        boolean ask = old != null && up - old.at < 10 * Core.MIN && String.valueOf(token).equals(String.valueOf(old.token)) && (old.etag != null || old.stamp != null);
+        if (ask && old.etag != null) h.setRequestProperty("If-None-Match", old.etag);
+        if (ask && old.stamp != null) h.setRequestProperty("If-Modified-Since", old.stamp);
+        boolean done = false;
         try {
             int code = h.getResponseCode();
+            if (code == 304 && ask) { h.getInputStream().close(); done = true; return old; }
             if (code != 200) throw new IOException("відповідь " + code);
-            modified[0] = h.getLastModified();
+            Reply r = new Reply();
+            r.token = token; r.at = up; r.modified = h.getLastModified(); r.etag = h.getHeaderField("ETag");
+            // Час у заголовку з точністю до секунди. Якщо файл змінився щойно, він може змінитися ще раз у ту саму секунду,
+            // і «нічого не змінилось» було б неправдою. Такій мітці не віримо.
+            if (r.modified > 0 && h.getDate() - r.modified >= 5_000) r.stamp = h.getHeaderField("Last-Modified");
             try (InputStream in = h.getInputStream()) {
                 ByteArrayOutputStream o = new ByteArrayOutputStream();
                 byte[] buf = new byte[8192];
-                for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
-                return o.toString("UTF-8");
+                for (int n; (n = in.read(buf)) >= 0; ) o.write(buf, 0, n);
+                r.body = o.toString("UTF-8");
             }
-        } finally { h.disconnect(); }
+            done = true;
+            return r;
+        } finally { if (!done) h.disconnect(); }
     }
 
-    private static void channel(int i, Set<String> mine) throws Exception {
+    private static void channel(int i, Set<String> mine, int g) throws Exception {
         long from;
         synchronized (Engine.class) { from = last[i]; }
         String base = "https://t.me/s/" + CH[i];
         // Останній відомий пост перечитуємо щоразу: якщо він прийшов, стрічка справді жива.
-        List<Core.Post> posts = from == 0 ? Collections.<Core.Post>emptyList() : Core.posts(get(base + "?after=" + (from - 1), null));
-        if (posts.isEmpty()) posts = Core.posts(get(base, null));
+        List<Core.Post> posts = from == 0 ? Collections.<Core.Post>emptyList() : Core.posts(get(base + "?after=" + (from - 1), null, null).body);
+        boolean whole = posts.isEmpty();
+        if (whole) posts = Core.posts(get(base, null, null).body);
         if (posts.isEmpty()) throw new IOException("порожня стрічка");
         long now = System.currentTimeMillis();
         synchronized (Engine.class) {
+            if (g != gen) return; // поки вантажили, змінився набір місць: наступне коло перечитає все
+            // Канал видалив останній пост: відлічуємо від того, що лишився, інакше щоразу тягнули б усю сторінку.
+            if (whole) last[i] = 0;
             for (Core.Post p : posts) {
-                last[i] = Math.max(last[i], p.id);
+                boolean same = !whole && p.id == from && p.text.equals(lastText[i]);
+                if (p.id >= last[i]) { last[i] = p.id; lastText[i] = p.text; }
                 postAt[i] = Math.max(postAt[i], p.at);
+                if (same) continue;
+                if (CH[i].equals(Core.ALERTS) && p.id >= shadeId) {
+                    int k = Core.colour(p.text);
+                    if (k != 0 || p.id == shadeId) { shade = k; shadeId = p.id; shadeAt = p.at; }
+                }
                 String key = CH[i] + ":" + p.id;
                 Core.Event e = now - p.at > 180 * Core.MIN ? null : Core.parse(CH[i], p, mine);
                 if (e == null) events.remove(key); else events.put(key, e);
@@ -102,26 +147,63 @@ final class Engine {
     }
 
     private static void source(int i, String token) throws Exception {
-        long[] mod = new long[1];
-        String body = get(Official.URLS[i], i == 2 ? token : null, mod);
+        Reply old = tags[i], r = get(Official.URLS[i], i == 2 ? token : null, old);
         long now = System.currentTimeMillis();
-        Official o = Official.parse(i, body, mod[0], now);
+        Official o;
+        if (r == old) { o = official[i]; o.check(i, now); } else o = Official.parse(i, r.body, r.modified, now);
+        r.body = null;
+        tags[i] = r;
         synchronized (Engine.class) { official[i] = o; off[i] = now; ok[3 + i] = now; err[3 + i] = null; }
     }
+
+    /** Кінець тихої години або 0. */
+    static long hush(Context c, long now) {
+        SharedPreferences p = prefs(c);
+        return Core.hushEnd(now, p.getLong("hush", 0), p.getBoolean("hushDaily", false), p.getInt("hushFrom", 780), p.getInt("hushTo", 900), p.getLong("hushSkip", 0), ZoneId.systemDefault());
+    }
+
+    /** До якого часу замучено все або 0. */
+    static long mute(Context c, long now) { long t = prefs(c).getLong("mute", 0); return t > now ? t : 0; }
+
+    /** Кнопка «Замутити»: обриває звук, що лунає, і глушить усе, балістику теж. */
+    static synchronized void setMute(Context c, boolean on) {
+        long now = System.currentTimeMillis();
+        SharedPreferences.Editor e = prefs(c).edit().putLong("mute", on ? Core.muteEnd(now, ZoneId.systemDefault()) : 0);
+        if (!on) e.putBoolean("held", false).putBoolean("heldFast", false); // увімкнув сам, тож знає, що відбувається
+        e.commit();
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (on) for (int id : new int[]{LOUD, CITY, LOST_LOUD}) nm.cancel(id);
+        if (enabled(c) && started > 0) nm.notify(STATE, state(c));
+        Watch.kick();
+    }
+
+    /** Канал пише «червоний», а офіційно ще ні. Час поста або 0. */
+    private static long shaded(Context c, Official o, long now) {
+        return shade == 1 && now - shadeAt < 20 * Core.MIN && shadeAt >= prefs(c).getLong("clear", 0) - 2 * Core.MIN && (o == null || !o.level.equals("red")) ? shadeAt : 0;
+    }
+
+    private static void one(int n, Set<String> mine, String token, int g) throws Exception { if (n < 3) channel(n, mine, g); else source(n - 3, token); }
 
     /** Одне коло опитування. Повертає паузу до наступного. */
     static long round(Context c) {
         if (started == 0) started = System.currentTimeMillis();
         if (pool == null) pool = Executors.newFixedThreadPool(6);
+        final int g;
+        synchronized (Engine.class) { g = gen; }
         Set<String> mine = mine(c);
         String token = token(c);
         List<java.util.concurrent.Future<?>> jobs = new ArrayList<>();
+        long up = SystemClock.elapsedRealtime();
         for (int i = 0; i < 6; i++) {
-            if (i == 5 && token.isEmpty()) continue;
+            if (i == 5 && token.isEmpty() || up < next[i]) continue;
+            next[i] = up + EVERY[i];
             final int n = i;
             jobs.add(pool.submit(() -> {
-                try { if (n < 3) channel(n, mine); else source(n - 3, token); }
-                catch (Throwable e) {
+                try {
+                    try { one(n, mine, token, g); }
+                    catch (SocketException | SocketTimeoutException | EOFException e) { one(n, mine, token, g); } // старе зʼєднання могло вмерти: пробуємо ще раз
+                } catch (Throwable e) {
+                    if (n == 5 && "відповідь 429".equals(e.getMessage())) next[n] = SystemClock.elapsedRealtime() + Core.MIN;
                     Log.w("tryvoha", "джерело " + n, e);
                     synchronized (Engine.class) { err[n] = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(); }
                 }
@@ -173,54 +255,79 @@ final class Engine {
         bell.fastCity = p.getLong("fastCity", 0);
 
         Official o = merged();
-        long beat = p.getLong("beat", 0);
-        boolean was = p.getBoolean("offOn", false), wasRed = p.getBoolean("offRed", false), red = false;
+        long saved = p.getLong("beat", 0), beat = Math.max(saved, beatAt);
+        boolean was = p.getBoolean("offOn", false), wasRed = p.getBoolean("offRed", false), red = false, over = false;
         if (o != null && o.active) {
-            clears = 0;
+            clear.alert();
             red = o.level.equals("red");
             ed.putBoolean("offOn", true).putBoolean("offRed", red);
-        } else if (o != null && was && ++clears >= 2) { // двічі поспіль, щоб одна крива відповідь не дала хибного відбою
+        } else if (o != null && was && clear.calm(now)) {
+            over = true;
             ed.putBoolean("offOn", false).putBoolean("offRed", false).putLong("clear", now);
             show(c, CLEAR, "Відбій у Дніпровському районі", "За офіційними даними, " + hm(now) + ".", now);
         }
-        boolean alert = o != null && (o.active || was && clears > 0 && clears < 2);
+        boolean alert = o != null && (o.active || was && !over);
         String log = p.getString("quiet", "");
         // Перший запуск після оновлення: час останнього відбою вже відомий.
         if (log.isEmpty() && p.getLong("clear", 0) > 0 && !was) { long t = p.getLong("clear", 0); log = (t - 1000) + ":1;" + t + ":0;"; beat = now; }
         Quiet q = new Quiet(log);
         if (o != null) {
             q.add(alert && o.since > 0 ? Math.min(now, Math.max(o.since, now - 5 * Core.MIN)) : now, alert ? Quiet.ALERT : Quiet.CALM, beat, now);
-            ed.putString("quiet", q.toString()).putLong("beat", now);
+            beatAt = now;
+            ed.putString("quiet", q.toString());
+            if (now - saved > 50_000 || now < saved) ed.putLong("beat", now); // не смикаємо памʼять телефона щокола
         }
         ed.apply();
         summary(c, p, q, now);
 
         cur = Core.now(new ArrayList<>(events.values()), now, p.getLong("clear", 0));
+        boolean mute = mute(c, now) > 0, quiet = mute || hush(c, now) > 0;
+        bell.mute = mute;
+        bell.hush = quiet;
         int ring = bell.ring(cur, now);
+        boolean held = p.getBoolean("held", false), heldFast = p.getBoolean("heldFast", false), redNow = red && !wasRed;
         if (ring > 0) {
             Core.Event e = bell.hit;
-            show(c, ring == Core.NEAR ? LOUD : CITY, title(e), Core.times(bell.sources) + ", останній пост о " + hm(e.at), e.at);
-        } else if (red && !wasRed) {
+            show(c, ring == Core.NEAR ? LOUD : CITY, title(e), bell.who + ", останній пост о " + hm(e.at), e.at);
+        } else if (!mute && heldFast && cur.fast != null) {
+            // Поки було замучено, прилетіла загроза балістики, і вона ще триває.
+            bell.rang = now;
+            show(c, cur.fast.level == Core.NEAR ? LOUD : CITY, title(cur.fast), "Звук знову ввімкнено, загроза триває. " + cap(Core.times(cur.fastSources)) + ", останній пост о " + hm(cur.fast.at), cur.fast.at);
+        } else if (!bell.hush && held && cur.top != null && !cur.top.fast() && cur.level >= Core.CITY) {
+            // Тиха година скінчилась, а загроза ні: тепер дзвонимо.
+            bell.rang = now;
+            show(c, cur.level == Core.NEAR ? LOUD : CITY, title(cur.top), "Тиша скінчилась, загроза триває. " + cap(Core.who(cur)) + ", останній пост о " + hm(cur.top.at), cur.top.at);
+        } else if (!bell.hush && (redNow || held && red)) {
             bell.rang = now;
             show(c, CITY, "Червоний рівень у Дніпровському районі", "Офіційно." + (cur.top == null ? "" : " У каналах: " + title(cur.top) + "."), now);
         }
-        p.edit().putLong("rang", bell.rang).putLong("seen", bell.seen).putLong("fastSeen", bell.fastSeen).putLong("city", bell.city).putLong("fastCity", bell.fastCity).apply();
+        if (bell.hush && (bell.held != null || bell.heldFast != null || redNow)) {
+            if (bell.heldFast != null) heldFast = true;
+            if (bell.held != null || redNow) held = true;
+            Core.Event e = bell.heldFast != null ? bell.heldFast : bell.held;
+            show(c, HELD, e == null ? "Червоний рівень у Дніпровському районі" : title(e), (e == null ? "Офіційно" : cap(e == bell.heldFast ? Core.times(cur.fastSources) : Core.who(cur)) + ", останній пост о " + hm(e.at))
+                    + (mute ? "." : ". Тиха година до " + hm(hush(c, now)) + "."), e == null ? now : e.at);
+        } else if (!bell.hush && (held || heldFast)) { held = false; c.getSystemService(NotificationManager.class).cancel(HELD); }
+        if (!mute) heldFast = false;
+        p.edit().putBoolean("held", held).putBoolean("heldFast", heldFast).putLong("rang", bell.rang).putLong("seen", bell.seen).putLong("fastSeen", bell.fastSeen).putLong("city", bell.city).putLong("fastCity", bell.fastCity).apply();
 
         String lost = lost(now);
-        boolean said = p.getBoolean("lostSaid", false);
+        // Звʼязок зник, поки було замучено: коли звук повернеться, скажемо ще раз.
+        boolean said = p.getBoolean("lostSaid", false) && !(!mute && p.getBoolean("lostMuted", false));
         if (!lost.isEmpty() && !said) {
             // Уночі в тиші не будимо через роутер, але під час тривоги мовчати не можна.
-            show(c, was || cur.level >= Core.CITY ? LOST_LOUD : LOST_QUIET, "ЗВʼЯЗОК УТРАЧЕНО", cap(lost) + ". Покладайся на сирену.", now);
-            p.edit().putBoolean("lostSaid", true).apply();
-        } else if (lost.isEmpty() && said) {
+            show(c, !mute && (was || cur.level >= Core.CITY) ? LOST_LOUD : LOST_QUIET, "ЗВʼЯЗОК УТРАЧЕНО", cap(lost) + ". Покладайся на сирену.", now);
+            p.edit().putBoolean("lostSaid", true).putBoolean("lostMuted", mute).apply();
+        } else if (lost.isEmpty() && p.getBoolean("lostSaid", false)) {
             c.getSystemService(NotificationManager.class).cancel(LOST_LOUD);
             c.getSystemService(NotificationManager.class).cancel(LOST_QUIET);
-            p.edit().putBoolean("lostSaid", false).apply();
+            p.edit().putBoolean("lostSaid", false).putBoolean("lostMuted", false).apply();
         }
         if (started == 0 || !enabled(c)) return 60_000; // службу вимкнули посеред кола
         checked = now;
-        c.getSystemService(NotificationManager.class).notify(STATE, state(c));
-        return (o != null && o.active) || was || cur.level > 0 ? 30_000 : 60_000;
+        Notification n = state(c);
+        if (!sig.equals(shown)) { c.getSystemService(NotificationManager.class).notify(STATE, n); shown = sig; }
+        return (o != null && o.active) || was || cur.level > 0 ? 15_000 : 60_000;
     }
 
     private static long midnight(long t, int days) {
@@ -257,9 +364,11 @@ final class Engine {
 
     // ---- Сповіщення ----
 
-    static final int STATE = 1, CITY = 2, LOUD = 3, CLEAR = 4, LOST_LOUD = 5, LOST_QUIET = 6, DAY = 7;
+    static final int STATE = 1, CITY = 2, LOUD = 3, CLEAR = 4, LOST_LOUD = 5, LOST_QUIET = 6, DAY = 7, HELD = 8;
 
-    static void channels(Context c) {
+    static synchronized void channels(Context c) {
+        if (made) return;
+        made = true;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         NotificationChannel loud = new NotificationChannel("loud1", "Мій район і балістика", NotificationManager.IMPORTANCE_HIGH);
         // Звук будильника: лунає навіть у беззвучному режимі.
@@ -285,32 +394,59 @@ final class Engine {
         if (!lost.isEmpty()) { title = "ЗВʼЯЗОК УТРАЧЕНО"; text = cap(lost) + ". Покладайся на сирену."; }
         else {
             title = checked == 0 ? "Підключаюсь…" : cur.top == null ? "У каналах про Дніпро тихо" : title(cur.top);
-            text = also() + (cur.top == null ? "" : Core.times(cur.sources) + " о " + hm(cur.top.at) + ". ") + of + (checked == 0 ? "" : ". Перевірено " + hm(checked));
+            text = also() + (cur.top == null ? "" : Core.who(cur) + " о " + hm(cur.top.at) + ". ") + of + (checked == 0 ? "" : ". Перевірено " + hm(checked));
         }
         // Живий лічильник просто в шторці: скільки триває тиша або тривога.
-        long since = lost.isEmpty() && o != null && checked > 0 ? Math.abs(new Quiet(prefs(c).getString("quiet", "")).since()) : 0;
-        if (since > 0 && !o.active) of = "Без тривоги з " + hm(since);
-        if (since > 0 && !o.active) text = also() + (cur.top == null ? "" : Core.times(cur.sources) + " о " + hm(cur.top.at) + ". ") + of + ". Перевірено " + hm(checked);
+        long raw = lost.isEmpty() && o != null && checked > 0 ? new Quiet(prefs(c).getString("quiet", "")).since() : 0, since = Math.abs(raw);
+        if (since > 0 && !o.active) of = (raw < 0 ? "Без тривоги щонайменше з " : "Без тривоги з ") + hm(since);
+        if (since > 0 && !o.active) text = also() + (cur.top == null ? "" : Core.who(cur) + " о " + hm(cur.top.at) + ". ") + of + ". Перевірено " + hm(checked);
+        long hush = hush(c, now);
+        long mute = mute(c, now);
+        // Про «замучено» не пишемо: людина сама натиснула, а кнопка внизу й так каже «Увімкнути звук».
+        if (mute == 0 && hush > 0) text += ". Тиха година до " + hm(hush);
+        sig = title + "|" + text + "|" + since + "|" + mute;
         return new Notification.Builder(c, "state").setSmallIcon(R.drawable.n)
                 .setColor(!lost.isEmpty() || cur.level >= Core.CITY ? 0xffff5a3c : 0xff7fb8a4)
                 .setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
-                .setContentIntent(open(c, STATE)).setOngoing(true).setOnlyAlertOnce(true)
+                .setContentIntent(open(c, STATE)).addAction(button(c, mute == 0)).setOngoing(true).setOnlyAlertOnce(true)
                 .setShowWhen(since > 0).setUsesChronometer(since > 0).setWhen(since > 0 ? since : now)
                 .setVisibility(Notification.VISIBILITY_PUBLIC).build();
+    }
+
+    private static long loudAt;
+
+    /** У шторці лишається рядок стану й останнє сповіщення, а не вся історія. */
+    private static void tidy(NotificationManager nm, int id) {
+        long up = SystemClock.elapsedRealtime();
+        boolean threat = id == LOUD || id == CITY || id == HELD;
+        for (int old : new int[]{CLEAR, DAY}) if (old != id) nm.cancel(old);
+        if (threat || id == CLEAR) for (int old : new int[]{CITY, HELD}) if (old != id) nm.cancel(old);
+        // Гучне щойно прийшло й, може, ще лунає: тихіше сповіщення його не обриває.
+        if (id == LOUD) loudAt = up;
+        else if (id == CLEAR || threat && up - loudAt > 5 * Core.MIN) nm.cancel(LOUD);
     }
 
     static void show(Context c, int id, String title, String body, long when) {
         channels(c);
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.cancel(id); // інакше повтор того самого сповіщення може пройти без звуку
-        if (id == LOUD) nm.cancel(CITY);
-        nm.notify(id, new Notification.Builder(c, id == LOUD ? "loud1" : id == CITY ? "city" : id == LOST_LOUD ? "lost" : "quiet")
+        tidy(nm, id);
+        Notification.Builder b = new Notification.Builder(c, id == LOUD ? "loud1" : id == CITY ? "city" : id == LOST_LOUD ? "lost" : "quiet")
                 .setSmallIcon(R.drawable.n).setColor(id == CLEAR || id == DAY ? 0xff7fb8a4 : 0xffff5a3c)
                 .setContentTitle(title).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body))
                 .setCategory(id == LOUD ? Notification.CATEGORY_ALARM : Notification.CATEGORY_STATUS)
                 .setWhen(when).setShowWhen(true).setTimeoutAfter((id == DAY ? 600 : id == CLEAR ? 60 : 30) * Core.MIN)
                 .setContentIntent(open(c, id)).setAutoCancel(true)
-                .setVisibility(Notification.VISIBILITY_PUBLIC).build());
+                .setVisibility(Notification.VISIBILITY_PUBLIC);
+        if (id == LOUD || id == CITY || id == LOST_LOUD) b.addAction(button(c, true));
+        nm.notify(id, b.build());
+    }
+
+    private static Notification.Action button(Context c, boolean on) {
+        PendingIntent pi = PendingIntent.getBroadcast(c, on ? 11 : 12, new Intent(c, Mute.class).setAction(on ? "on" : "off"), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        long now = System.currentTimeMillis(), end = Core.muteEnd(now, ZoneId.systemDefault());
+        String label = !on ? "Увімкнути звук" : end - now <= 60 * Core.MIN ? "Замутити на годину" : "Замутити до " + hm(end);
+        return new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, R.drawable.n), label, pi).build();
     }
 
     private static PendingIntent open(Context c, int code) {
@@ -339,17 +475,19 @@ final class Engine {
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi);
     }
 
-    static synchronized void stopped() { started = checked = 0; cur = new Core.Now(); }
+    static synchronized void stopped() { started = checked = 0; shown = ""; cur = new Core.Now(); }
 
     // ---- Для сторінки ----
 
     static synchronized JSONObject json(Context c) throws Exception {
         long now = System.currentTimeMillis(), clear = prefs(c).getLong("clear", 0);
         JSONObject j = new JSONObject().put("now", now).put("checked", checked).put("running", started > 0)
-                .put("enabled", enabled(c)).put("lost", started == 0 ? "" : lost(now)).put("level", cur.level).put("token", !token(c).isEmpty());
-        if (cur.top != null) j.put("title", title(cur.top)).put("also", also()).put("sources", Core.times(cur.sources)).put("at", cur.top.at);
+                .put("enabled", enabled(c)).put("lost", started == 0 ? "" : lost(now)).put("level", cur.level).put("nap", Watch.nap(c)).put("token", !token(c).isEmpty());
+        if (cur.top != null) j.put("title", title(cur.top)).put("also", also()).put("sources", Core.who(cur)).put("at", cur.top.at);
         Official o = merged();
         if (o != null) j.put("official", new JSONObject().put("active", o.active).put("level", o.level).put("since", o.since));
+        j.put("shade", shaded(c, o, now)).put("hush", hush(c, now)).put("mute", mute(c, now)).put("muteTo", Core.muteEnd(now, ZoneId.systemDefault())).put("daily", prefs(c).getBoolean("hushDaily", false))
+                .put("from", prefs(c).getInt("hushFrom", 780)).put("to", prefs(c).getInt("hushTo", 900));
         JSONArray src = new JSONArray();
         for (int i = 0; i < 6; i++) {
             if (i == 5 && token(c).isEmpty()) continue;
@@ -373,7 +511,7 @@ final class Engine {
         j.put("since", q.since());
         JSONArray days = new JSONArray();
         for (int i = 0; i > -7; i--) {
-            long a = midnight(now, i), b = Math.min(now, midnight(now, i + 1));
+            long a = midnight(now, i), b = Math.min(now - now % Core.MIN, midnight(now, i + 1)); // цілі хвилини, щоб сторінка не бачила «зміну» щосекунди
             Quiet.Day x = q.day(a, b);
             if (x.calm + x.alert == 0) continue;
             JSONArray parts = new JSONArray();

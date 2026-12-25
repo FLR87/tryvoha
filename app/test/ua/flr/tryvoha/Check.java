@@ -77,7 +77,8 @@ public class Check {
 
         // Стан: джерела, давність, відбій
         List<Core.Event> l = new ArrayList<>(Arrays.asList(ev(M, "Мопед на Перемогу", T), ev(A, "Дрон на Ігрень", T + 60_000), ev(P, "🏍 Реактивний БпЛА над Дніпром.", T + 30_000)));
-        is("джерела", Core.now(l, T + 2 * Core.MIN, 0).sources, 3);
+        is("джерела", Core.who(Core.now(l, T + 2 * Core.MIN, 0)), "пише 1 джерело, а про місто загалом 3");
+        is("джерела про те саме", Core.who(Core.now(Arrays.asList(ev(M, "мопед на Слобожанське", T), ev(A, "Реактивний на Слобожанське", T), ev(P, "🏍 БпЛА курсом на Дніпро.", T)), T, 0)), "пишуть 2 джерела, а про місто загалом 3");
         is("рівень", Core.now(l, T + 2 * Core.MIN, 0).level, 2);
         is("давність", Core.now(l, T + 12 * Core.MIN, 0).level, 0);
         is("після відбою", Core.now(l, T + 5 * Core.MIN, T + 4 * Core.MIN).level, 0);
@@ -107,6 +108,52 @@ public class Check {
         is("та сама балістика мовчки", b.ring(Core.now(m, T + 17 * Core.MIN, 0), T + 17 * Core.MIN), 0);
         m.add(ev(M, "❗️ балістика на Дніпро.", T + 18 * Core.MIN));
         is("полетіла на Дніпро: гучно", b.ring(Core.now(m, T + 18 * Core.MIN, 0), T + 18 * Core.MIN), 3);
+
+        // Тиха година: дрони мовчки, балістика дзвонить
+        Core.Bell h = new Core.Bell(); h.hush = true;
+        List<Core.Event> hl = new ArrayList<>(Arrays.asList(ev(M, "мопед на калинову", T)));
+        is("дрон у тиху годину", h.ring(Core.now(hl, T, 0), T) + (h.held == null ? "" : h.held.where), "0Калинова");
+        hl.add(ev(P, "☄️ Загроза застосування балістичного озброєння з півдня.", T + Core.MIN));
+        hl.add(ev(M, "мопед на янтарну", T + 10 * Core.MIN));
+        is("балістика в тиху годину", h.ring(Core.now(hl, T + 10 * Core.MIN, 0), T + 10 * Core.MIN) + h.hit.where, "2з півдня");
+        hl.add(ev(M, "❗️ на Дніпро балістика !!", T + 11 * Core.MIN));
+        is("балістика на Дніпро в тиху годину", h.ring(Core.now(hl, T + 11 * Core.MIN, 0), T + 11 * Core.MIN), 3);
+        java.time.ZoneId z = java.time.ZoneId.of("Europe/Kiev"); // T: 22:00 у Києві
+        long H = 60 * Core.MIN;
+        is("немає тихої години", Core.hushEnd(T, 0, false, 780, 900, 0, z), 0);
+        is("разова", Core.hushEnd(T, T + H, false, 780, 900, 0, z), T + H);
+        is("разова минула", Core.hushEnd(T, T - 1, false, 780, 900, 0, z), 0);
+        is("щоденна вдень, а зараз вечір", Core.hushEnd(T, 0, true, 780, 900, 0, z), 0);
+        is("щоденна через північ", Core.hushEnd(T, 0, true, 21 * 60, 7 * 60, 0, z), T + 9 * H);
+        is("щоденна після півночі", Core.hushEnd(T + 4 * H, 0, true, 21 * 60, 7 * 60, 0, z), T + 9 * H);
+        is("щоденна скінчилась", Core.hushEnd(T + 9 * H, 0, true, 21 * 60, 7 * 60, 0, z), 0);
+        is("щоденну сьогодні зняли", Core.hushEnd(T, 0, true, 21 * 60, 7 * 60, T + 9 * H, z), 0);
+
+        // Кнопка «Замутити»: мовчить усе, навіть балістика на Дніпро
+        Core.Bell w = new Core.Bell(); w.mute = w.hush = true;
+        List<Core.Event> wl = new ArrayList<>(Arrays.asList(ev(M, "мопед на калинову", T), ev(M, "❗️ на Дніпро балістика !!", T)));
+        is("замучено", w.ring(Core.now(wl, T, 0), T) + w.heldFast.where + (w.hit == null), "0Дніпроtrue");
+        is("дрон замучено", w.ring(Core.now(Arrays.asList(ev(M, "мопед на калинову", T)), T, 0), T) + w.held.where, "0Калинова");
+        w.mute = w.hush = false;
+        wl.add(ev(M, "❗️ на Дніпро балістика !!", T + 9 * Core.MIN));
+        is("звук повернувся", w.ring(Core.now(wl, T + 9 * Core.MIN, 0), T + 9 * Core.MIN), 3);
+        is("замутити о 22:00", Core.muteEnd(T, z), T + 10 * H);
+        is("замутити о 3:00", Core.muteEnd(T + 5 * H, z), T + 10 * H);
+        is("замутити о 7:30", Core.muteEnd(T + 19 * H / 2, z), T + 21 * H / 2);
+        is("замутити вдень", Core.muteEnd(T - 8 * H, z), T - 7 * H);
+
+        // Рівень зі слів каналу
+        is("червоніємо", Core.colour("Дніпро червоніємо 🟥з півдня заходить на місто" + TAIL), 1);
+        is("червоний триває", Core.colour("Кружляє між Дніпром і Камʼянським. \nЧервоний триває 🟥" + TAIL), 1);
+        is("не наш", Core.colour("Синельникове червоний 🟥.\n\nДніпро жовтогарячий 🟧." + TAIL), -1);
+        is("жовтий", Core.colour("Дорозвідка. Жовтий 🟨 з 18:30." + TAIL), -1);
+        is("чужий червоний", Core.colour("Павлоград червоний 🟥" + TAIL), 0);
+        is("Жовті Води", Core.colour("Жовті Води червоний 🟥" + TAIL), 0);
+        is("місце реченням раніше", Core.colour("Пішов в бік аеропорту. Червоний 🟥." + TAIL), 1);
+        is("червоне місто, жовта область", Core.colour("Дніпро, Самар червоніємо 🟥\nРешта області жовтий 🟨" + TAIL), 1);
+        is("сусіди червоні, ми ні", Core.colour("Дніпро помаранчевий 🟧, Кам'янське червоний 🟥" + TAIL), -1);
+        is("без кольору", Core.colour("Проліт правобережжям у напрямку Лівобережжя. Іде дуже низько" + TAIL), 0);
+        post(A, "Одне біля Солоне. Маневрує." + TAIL, "1  | Солоне");
 
         // Маршрути для мапи
         way(M, "⚠️мопед перелітає на Обухівку —> Лівобережний —> Караван.", "[>obuh>lb3>karav]");
@@ -139,6 +186,20 @@ public class Check {
         Core.Post q = new Core.Post(); q.text = "мопед на калинову"; q.at = T;
         is("вимкнене місце", Core.parse(M, q, new HashSet<>()).level, 2);
 
+        // Відбій: дві спокійні відповіді, між ними хоча б 25 секунд
+        Core.Clear k = new Core.Clear();
+        is("перша спокійна", k.calm(T), false);
+        is("за 15 с ще ні", k.calm(T + 15_000), false);
+        is("за 30 с відбій", k.calm(T + 30_000), true);
+        k.alert();
+        is("після нової тривоги знову спочатку", k.calm(T + 45_000), false);
+
+        // Сторінка каналу
+        String W = "<div class=\"tgme_widget_message_wrap js-widget_message_wrap\"><div data-post=\"x/%d\"><div class=\"tgme_widget_message_text js-message_text\" dir=\"auto\">%s</div><time datetime=\"2026-12-17T20:00:00+00:00\"></time></div></div>";
+        List<Core.Post> pp = Core.posts("<html>" + String.format(W, 7, "мопед<br/>на &quot;Перемогу&quot;") + String.format(W, 9, "два") + "</html>");
+        is("пости", pp.size() + " " + pp.get(0).id + " " + pp.get(0).text.replace('\n', '/') + " " + pp.get(1).id + " " + (pp.get(1).at == T), "2 7 мопед/на \"Перемогу\" 9 true");
+        is("порожня сторінка", Core.posts("<html></html>").size(), 0);
+
         // Офіційне
         String S = "[{\"regionId\":\"44\",\"lastUpdate\":\"2026-12-17T19:15:40Z\",\"activeAlerts\":[{\"regionId\":\"44\",\"type\":\"AIR\",\"lastUpdate\":\"2026-12-17T19:15:39Z\",\"activeAlertLevels\":[{\"alertLevel\":\"Yellow\",\"createdAt\":\"2026-12-17T19:15:40.212996Z\"}]}]}]";
         Official o = Official.parse(0, S, 0, T);
@@ -150,6 +211,7 @@ public class Check {
         is("klymenko", o.active + o.level, "truered");
         is("klymenko відбій", Official.parse(1, K.replace("true", "false"), 0, T).active, false);
         try { Official.parse(1, K, T, T + 6 * Core.MIN); is("зависле джерело", "прийнято", "відкинуто"); } catch (Exception ok) { }
+        try { o.check(1, T + 6 * Core.MIN); is("застигло, хоч каже «не змінилось»", "прийнято", "відкинуто"); } catch (Exception ok) { }
         o = Official.parse(2, "{\"alerts\":[{\"location_title\":\"Дніпровський район\",\"alert_type\":\"air_raid\",\"finished_at\":null,\"started_at\":\"2026-12-17T19:15:40.000Z\"}]}", 0, T);
         is("alerts.in.ua", o.active, true);
 

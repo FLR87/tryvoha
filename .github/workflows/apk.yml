@@ -21,7 +21,7 @@ jobs:
         shell: bash
         run: |
           {
-            curl -sSfL -o /tmp/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+            curl -sSfL --retry 6 --retry-delay 20 -o /tmp/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
             S=app/src/ua/flr/tryvoha
             javac -nowarn -encoding UTF-8 -cp /tmp/json.jar -d /tmp/check $S/Core.java $S/Place.java $S/Official.java $S/Quiet.java app/test/ua/flr/tryvoha/Check.java
             J="java -Dstdout.encoding=UTF-8 -cp /tmp/check:/tmp/json.jar ua.flr.tryvoha.Check"
