@@ -41,9 +41,11 @@ final class Core {
 
     static List<Post> posts(String page) {
         List<Post> out = new ArrayList<>();
-        String[] b = page.split("(?=<div class=\"tgme_widget_message_wrap)");
-        for (int i = 1; i < b.length; i++) {
-            Matcher id = ID.matcher(b[i]), t = TEXT.matcher(b[i]), d = TIME.matcher(b[i]);
+        String cut = "<div class=\"tgme_widget_message_wrap";
+        for (int a = page.indexOf(cut), z; a >= 0; a = z) {
+            z = page.indexOf(cut, a + cut.length());
+            String b = page.substring(a, z < 0 ? page.length() : z);
+            Matcher id = ID.matcher(b), t = TEXT.matcher(b), d = TIME.matcher(b);
             if (!id.find() || !d.find()) continue;
             Post p = new Post();
             p.id = Long.parseLong(id.group(1));
@@ -390,6 +392,19 @@ final class Core {
         long hour = now + 60 * MIN;
         if (t.getHour() >= 8 && t.getHour() < 20) return hour;
         return Math.max(hour, clock(t.toLocalDate().plusDays(t.getHour() >= 20 ? 1 : 0), 480, z));
+    }
+
+    /**
+     * Відбій тільки після двох спокійних відповідей, між якими минуло хоча б 25 секунд:
+     * одна крива відповідь не дасть хибного відбою, навіть коли опитуємо часто.
+     */
+    static final class Clear {
+        private long first;
+        void alert() { first = 0; }
+        boolean calm(long now) {
+            if (first == 0 || now < first) { first = now; return false; }
+            return now - first >= 25_000;
+        }
     }
 
     private static long clock(LocalDate d, int min, ZoneId z) { return d.atTime(min / 60, min % 60).atZone(z).toInstant().toEpochMilli(); }

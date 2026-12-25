@@ -12,6 +12,8 @@ import java.util.regex.Pattern;
 /** Офіційна тривога саме для Дніпровського району. Відбій береться тільки звідси. */
 final class Official {
     boolean active; String level = ""; long since;
+    /** Коли джерело востаннє оновило файл і найсвіжіша зміна в ньому. */
+    private long modified, newest;
 
     static final String OBL = "Дніпропетровська область", DISTRICT = "Дніпровський район";
     static final String[] IDS = {"siren", "klymenko", "alerts"};
@@ -24,12 +26,18 @@ final class Official {
         Official o = new Official();
         // Зависле джерело відповідає бадьоро, але старим. Klymenko оновлює файл щохвилини, а в siren видно тільки
         // початок чинних тривог, тому там чекаємо добу: стільки без жодної нової тривоги в країні не буває.
-        if (src == 1 && modified > 0 && now - modified > 5 * Core.MIN) throw new Exception("дані застигли");
-        if (src == 0 && now - newest(body, now) > 24 * 60 * Core.MIN) throw new Exception("дані застигли");
+        o.modified = modified;
+        if (src == 0) o.newest = newest(body, now);
+        o.check(src, now);
         if (src == 0) siren(o, new JSONArray(body));
         else if (src == 1) klymenko(o, new JSONObject(body));
         else alerts(o, new JSONObject(body));
         return o;
+    }
+
+    /** Чи не застигло джерело. Перевіряємо і тоді, коли воно каже «нічого не змінилось». */
+    void check(int src, long now) throws Exception {
+        if (src == 1 && modified > 0 && now - modified > 5 * Core.MIN || src == 0 && now - newest > 24 * 60 * Core.MIN) throw new Exception("дані застигли");
     }
 
     private static final Pattern STAMP = Pattern.compile("20\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d");

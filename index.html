@@ -201,9 +201,14 @@ function days(d){
     const w=x.to-x.from;for(const [a,b,s] of x.parts)g.append(sv('rect',{x:(a-x.from)/w*1440,width:Math.max(2,(b-a)/w*1440),height:10,fill:s===1?'#ff5a3c':s===0?'#7fb8a4':'#3a4448'}));
     l.append(h,g,el('span',x.text,'mut'));return l}));
 }
-function draw(){
+let drawn='';
+/* soft: виклик за таймером. Якщо нічого не змінилось, сторінку не чіпаємо */
+function draw(soft){
   if(!A){$('t').textContent='Це сторінка застосунку для Android';return}
-  const d=JSON.parse(A.get()),n=Date.now();if(!d.now)return;
+  if(soft&&document.hidden)return;
+  const raw=A.get(),n=Date.now(),k=raw.replace(/"(now|muteTo)":\d+/g,'')+Math.floor(n/15e3);
+  if(soft&&k===drawn)return;
+  const d=JSON.parse(raw);if(!d.now)return;drawn=k;
   const run=d.enabled,stale=run&&d.checked&&n-d.checked>15e4;
   const lost=run?(d.lost||(stale?'остання перевірка о '+hm(d.checked):'')):'';
   $('lost').hidden=!lost;$('lostt').textContent=lost?lost[0].toUpperCase()+lost.slice(1)+'. Покладайся на сирену.':'';
@@ -233,7 +238,7 @@ function draw(){
   if(key!==pl){pl=key;for(const [id,left] of [['left',true],['rest',false]])$(id).replaceChildren(...d.places.filter(p=>p.left===left).map(p=>{const b=el('button',p.name[0].toUpperCase()+p.name.slice(1));b.setAttribute('aria-pressed',p.on);
     b.onclick=()=>{A.mine(JSON.stringify(d.places.filter(x=>x.id===p.id?!x.on:x.on).map(x=>x.id)));draw()};return b}))}
   $('tokt').textContent=d.token?'Токен збережено на цьому телефоні. Новий замінить старий.':'Поки не потрібен: офіційну тривогу беру з двох інших джерел. Коли дадуть токен, це буде третє. Зберігається тільки на телефоні.';
-  $('ver').textContent='Версія '+d.version;
+  $('ver').textContent='Версія '+d.version+(run?d.nap?'. Коли тихо, телефон спить між перевірками':'. Телефон не засинає між перевірками':'');
 }
 if(A){
   $('start').onclick=()=>{A.enable(true);const d=JSON.parse(A.get());if(!d.notif)A.notif();draw()};
@@ -247,7 +252,7 @@ if(A){
   $('hd').onclick=()=>daily($('hd').getAttribute('aria-pressed')!=='true');
   for(const i of ['hf','ht'])$(i).onchange=()=>daily($('hd').getAttribute('aria-pressed')==='true');
   $('mc').onclick=()=>{pick='city';draw()};$('mo').onclick=()=>{pick='oblast';draw()};
-  setInterval(draw,3000);setInterval(tick,1000);
+  setInterval(()=>draw(true),3000);setInterval(tick,1000);
 }
 draw();
 </script>

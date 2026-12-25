@@ -186,6 +186,20 @@ public class Check {
         Core.Post q = new Core.Post(); q.text = "мопед на калинову"; q.at = T;
         is("вимкнене місце", Core.parse(M, q, new HashSet<>()).level, 2);
 
+        // Відбій: дві спокійні відповіді, між ними хоча б 25 секунд
+        Core.Clear k = new Core.Clear();
+        is("перша спокійна", k.calm(T), false);
+        is("за 15 с ще ні", k.calm(T + 15_000), false);
+        is("за 30 с відбій", k.calm(T + 30_000), true);
+        k.alert();
+        is("після нової тривоги знову спочатку", k.calm(T + 45_000), false);
+
+        // Сторінка каналу
+        String W = "<div class=\"tgme_widget_message_wrap js-widget_message_wrap\"><div data-post=\"x/%d\"><div class=\"tgme_widget_message_text js-message_text\" dir=\"auto\">%s</div><time datetime=\"2026-12-17T20:00:00+00:00\"></time></div></div>";
+        List<Core.Post> pp = Core.posts("<html>" + String.format(W, 7, "мопед<br/>на &quot;Перемогу&quot;") + String.format(W, 9, "два") + "</html>");
+        is("пости", pp.size() + " " + pp.get(0).id + " " + pp.get(0).text.replace('\n', '/') + " " + pp.get(1).id + " " + (pp.get(1).at == T), "2 7 мопед/на \"Перемогу\" 9 true");
+        is("порожня сторінка", Core.posts("<html></html>").size(), 0);
+
         // Офіційне
         String S = "[{\"regionId\":\"44\",\"lastUpdate\":\"2026-12-17T19:15:40Z\",\"activeAlerts\":[{\"regionId\":\"44\",\"type\":\"AIR\",\"lastUpdate\":\"2026-12-17T19:15:39Z\",\"activeAlertLevels\":[{\"alertLevel\":\"Yellow\",\"createdAt\":\"2026-12-17T19:15:40.212996Z\"}]}]}]";
         Official o = Official.parse(0, S, 0, T);
@@ -197,6 +211,7 @@ public class Check {
         is("klymenko", o.active + o.level, "truered");
         is("klymenko відбій", Official.parse(1, K.replace("true", "false"), 0, T).active, false);
         try { Official.parse(1, K, T, T + 6 * Core.MIN); is("зависле джерело", "прийнято", "відкинуто"); } catch (Exception ok) { }
+        try { o.check(1, T + 6 * Core.MIN); is("застигло, хоч каже «не змінилось»", "прийнято", "відкинуто"); } catch (Exception ok) { }
         o = Official.parse(2, "{\"alerts\":[{\"location_title\":\"Дніпровський район\",\"alert_type\":\"air_raid\",\"finished_at\":null,\"started_at\":\"2026-12-17T19:15:40.000Z\"}]}", 0, T);
         is("alerts.in.ua", o.active, true);
 

@@ -69,6 +69,10 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onPause() { web.onPause(); super.onPause(); }
+
+    // web.onPause() не спиняє таймерів сторінки: без цього вона перемальовувала б себе кожні 3 секунди й у згорнутому застосунку.
+    @Override protected void onStart() { super.onStart(); web.resumeTimers(); }
+    @Override protected void onStop() { web.pauseTimers(); super.onStop(); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 
     private void open(Intent i) { try { startActivity(i); } catch (Exception ignored) { } }
@@ -125,6 +129,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void token(String t) {
             Engine.prefs(c).edit().putString("token", t.trim()).commit();
+            Engine.token();
             Watch.kick();
         }
 
