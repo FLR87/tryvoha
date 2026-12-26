@@ -1,0 +1,40 @@
+--- кнопки
+install app/out/tryvoha.apk Serving...
+Performing Incremental Install
+Success
+Install command complete in 4012 ms
+ok
+координати: 
+Exception occurred while executing 'providers':
+java.lang.SecurityException: android from uid 0 not allowed to perform MOCK_LOCATION
+	at android.app.AppOpsManager.noteOp(AppOpsManager.java:8364)
+	at com.android.server.location.injector.SystemAppOpsHelper.noteOp(SystemAppOpsHelper.java:114)
+	at com.android.server.location.LocationManagerService.setTestProviderLocation(LocationManagerService.java:1430)
+	at com.android.server.location.LocationShellCommand.handleSetTestProviderLocation(LocationShellCommand.java:359)
+	at com.android.server.location.LocationShellCommand.parseProvidersCommand(LocationShellCommand.java:104)
+	at com.android.server.location.LocationShellCommand.onCommand(LocationShellCommand.java:82)
+	at com.android.modules.utils.BasicShellCommandHandler.exec(BasicShellCommandHandler.java:97)
+	at com.android.server.location.LocationManagerService.handleShellCommand(LocationManagerService.java:1466)
+	at android.os.Binder.onShellCommand(Binder.java:1121)
+	at android.os.Binder.shellCommand(Binder.java:1068)
+	at android.os.Binder.onTransact(Binder.java:888)
+	at android.location.ILocationManager$Stub.onTransact(ILocationManager.java:1240)
+	at android.os.Binder.execTransactInternal(Binder.java:1344)
+	at android.os.Binder.execTransact(Binder.java:1275)
+
+      last location=null
+    network provider:
+      last location=null
+      last location=null
+      last location=null
+    12-26 02:43:51.733: network provider +registration 1000/android[GnssService]/065B3486 -> Request[PASSIVE, minUpdateInterval=0, hiddenFromAppOps, WorkSource{1000 android}]
+    12-26 02:43:58.884: network provider +registration 10125/com.google.android.as/EDD520CA -> Request[@+6h0m0s0ms BALANCED, minUpdateDistance=100000.0, WorkSource{10125 com.google.android.as}]
+    12-26 02:44:03.452: network provider [u0] enabled
+    12-26 02:44:03.469: network provider request = ProviderRequest[@+6h0m0s0ms, LOW_POWER, WorkSource{10125 com.google.android.as}]
+
+«Визначити за телефоном»: True
+«Так, це мій район»: False
+після вибору [] [('1', 'У каналах про Дніпро тихо', 'Без тривоги щонайменше з 2:44. Перевірено 2:45')]
+[]
+процес живий: True
+
