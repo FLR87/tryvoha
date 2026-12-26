@@ -34,20 +34,23 @@ summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var
 #tick span{display:block;color:var(--mut);font-size:14px}#tick b{display:block;font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--calm)}#tick.on b{color:var(--red)}
 .maph{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:28px 0 8px}.maph h2{margin:0}
 .seg{display:flex}.seg button{min-height:44px;border-radius:0}.seg button:first-child{border-radius:8px 0 0 8px;border-right:0}.seg button:last-child{border-radius:0 8px 8px 0}.seg button[aria-pressed=true]{background:var(--tx);color:var(--bg);border-color:var(--tx);font-weight:700}
-#map{display:block;width:calc(100% + 32px);margin:0 -16px;background:#0c0f10}#map.stale{opacity:.35}
-#map .land{fill:#1c2326}#map .wat{fill:#17364a}#map .riv{fill:none;stroke:#17364a;stroke-width:9;stroke-linejoin:round}
-#map .brd{fill:none;stroke:#46535a;stroke-width:2.5;stroke-linejoin:round}#map .hot{fill:var(--red)}#map .warm{fill:#c8741f}
-#map .arr{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}#map .arr0{fill:none;stroke:#0c0f10;stroke-width:14;stroke-linecap:round;stroke-linejoin:round}
-#map .guess{stroke-dasharray:4 16}#map .head{fill:#fff;stroke:#0c0f10;stroke-width:4;paint-order:stroke}
-#map text{fill:#8d9a9e;font:600 27px system-ui,Roboto,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#0c0f10;stroke-width:6;stroke-linejoin:round}#map text.act{fill:#fff;font-size:33px;font-weight:700}
-#map .dot{fill:#5d6a6f}#map .home{fill:none;stroke:var(--calm);stroke-width:5}
-@media(prefers-reduced-motion:no-preference){#map .run{stroke:var(--red);stroke-dasharray:14 46;animation:run 1.2s linear infinite}@keyframes run{to{stroke-dashoffset:-60}}}
-@media(prefers-reduced-motion:reduce){#map .run{display:none}}
+.mapa{display:block;width:calc(100% + 32px);margin:0 -16px;background:#0c0f10}#map.stale{opacity:.35}
+.mapa .land{fill:#1c2326}.mapa .wat{fill:#17364a}.mapa .riv{fill:none;stroke:#17364a;stroke-width:9;stroke-linejoin:round}
+.mapa .brd{fill:none;stroke:#46535a;stroke-width:2.5;stroke-linejoin:round}.mapa .hot{fill:var(--red)}.mapa .warm{fill:#c8741f}
+.mapa .arr{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}.mapa .arr0{fill:none;stroke:#0c0f10;stroke-width:14;stroke-linecap:round;stroke-linejoin:round}
+.mapa .guess{stroke-dasharray:4 16}.mapa .head{fill:#fff;stroke:#0c0f10;stroke-width:4;paint-order:stroke}
+.mapa text{fill:#8d9a9e;font:600 27px system-ui,Roboto,sans-serif;text-anchor:middle;paint-order:stroke;stroke:#0c0f10;stroke-width:6;stroke-linejoin:round}.mapa text.act{fill:#fff;font-size:33px;font-weight:700}
+.mapa .dot{fill:#5d6a6f}.mapa .home{fill:none;stroke:var(--calm);stroke-width:5}
+@media(prefers-reduced-motion:no-preference){.mapa .run{stroke:var(--red);stroke-dasharray:14 46;animation:run 1.2s linear infinite}@keyframes run{to{stroke-dashoffset:-60}}}
+@media(prefers-reduced-motion:reduce){.mapa .run{display:none}}
 #ways li{padding:8px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px}#ways span:last-child{color:var(--mut);white-space:nowrap}
 #days li{padding:10px 0}#days div{display:flex;justify-content:space-between;gap:12px}#days svg{display:block;width:100%;height:18px;margin:6px 0 4px;border-radius:4px}
 #mute{margin:14px 0 0;padding:18px;border-radius:12px;background:#f1ede4;color:#16110a}#mute b{display:block;font-size:26px;line-height:1.1}#mute button{width:100%;min-height:56px;background:#16110a;color:#f1ede4;border-color:#16110a;font-weight:700}
 #shade,#hush{margin:10px 0 0;padding:14px 18px;border-radius:12px;background:var(--card)}#shade{border:1px solid var(--red)}#hush{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--calm)}#hush button{flex:none}
 .time{display:flex;align-items:center;gap:8px;margin:8px 0}.time input{flex:1;min-width:0;color-scheme:dark}#hd[aria-pressed=true]{background:var(--calm);border-color:var(--calm);color:#0d1a16;font-weight:700}#hd{width:100%}
+#where{margin:14px 0 0;padding:18px;border-radius:12px;border:2px solid var(--calm);background:var(--card)}#where h2{margin:0;font-size:22px}#where button{width:100%;margin-top:8px}#where .seg button{margin:0}
+#pm{width:calc(100% + 36px);margin:12px -18px 0;cursor:pointer;touch-action:manipulation}#where .ok{background:var(--calm);border-color:var(--calm);color:#0d1a16;font-weight:700}#where .no{background:none;border-color:transparent;color:var(--calm)}
+#rq[aria-pressed=true]{background:var(--calm);border-color:var(--calm);color:#0d1a16;font-weight:700}#rq,#again{width:100%;margin-top:8px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -62,13 +65,24 @@ summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var
 <section id="hush" hidden><span id="husht"></span><button id="hx">Зняти</button></section>
 <section id="tick" hidden><span id="tickl"></span><b id="tickt" role="timer"></b></section>
 <button class="big go" id="start" hidden>Увімкнути спостереження</button>
+<section id="where" hidden>
+<h2>Де ти живеш?</h2>
+<p id="wt" aria-live="polite">Голосно дзвонитиму тільки про твій район і сусідні. Решту міста показуватиму мовчки.</p>
+<button id="wl" class="ok">Визначити за телефоном</button>
+<button id="wm">Показати на мапі</button>
+<div id="wp" hidden><svg id="pm" class="mapa" role="img" aria-label="Мапа міста: торкнись там, де живеш"></svg>
+<div id="wr" hidden><p class="mut">На якій відстані вже дзвонити (дрон летить приблизно 3 км за хвилину):</p><div class="seg" role="group" aria-label="Відстань"><button data-r="3">3 км</button><button data-r="5">5 км</button><button data-r="8">8 км</button></div>
+<button id="wo" class="ok">Так, це мій район</button></div></div>
+<button id="wx" class="no">Не зараз</button>
+<p class="mut">Місце беру один раз і приблизно. Координати нікуди не йдуть і не зберігаються, лишається тільки список районів.</p>
+</section>
 <button class="fix" id="fixn" hidden>Дозволити сповіщення</button>
 <button class="fix" id="fixb" hidden>Не присипляти застосунок</button>
 <button class="fix" id="fixv" hidden>Гучність будильника на нулі. Додати</button>
 <p class="mut">Доповнює сирену й офіційні тривоги, не замінює їх. Канали помиляються і запізнюються. Відбій показую тільки з офіційних даних.</p>
 
 <div class="maph"><h2>Звідки летить</h2><div class="seg" role="group" aria-label="Масштаб мапи"><button id="mc">Місто</button><button id="mo">Область</button></div></div>
-<svg id="map" role="img" aria-label="Приблизна мапа загроз за повідомленнями каналів"></svg>
+<svg id="map" class="mapa" role="img" aria-label="Приблизна мапа загроз за повідомленнями каналів"></svg>
 <ul id="ways"></ul>
 <p class="mut" id="mapt">Приблизно, зі слів каналів, з запізненням на хвилину-дві. Порожня мапа не означає, що безпечно. Мапа: © OpenStreetMap.</p>
 
@@ -82,9 +96,12 @@ summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var
 <ul id="src"></ul>
 
 <h2>Мій район</h2>
-<p class="mut">Загроза цим місцям дзвонить гучно навіть у беззвучному режимі, крім тихої години. Балістика на Дніпро дзвонить так завжди, поки не натиснеш «Замутити». Решта міста: звичайний звук.</p>
+<p class="mut">Загроза цим місцям дзвонить гучно навіть у беззвучному режимі, крім тихої години. Балістика на Дніпро дзвонить так завжди, поки не натиснеш «Замутити».</p>
+<button id="again">Вибрати за місцем на мапі</button>
+<button id="rq" aria-pressed="false"></button>
+<p class="mut" id="rqt"></p>
 <div class="chips" id="left" role="group" aria-label="Лівий берег"></div>
-<details><summary>Решта міста</summary><div class="chips" id="rest" role="group" aria-label="Решта міста"></div></details>
+<details id="restd"><summary>Інші райони</summary><div class="chips" id="rest" role="group" aria-label="Решта міста"></div></details>
 
 <h2>Тиха година</h2>
 <p class="mut">Дрони, навіть біля тебе, показую без звуку. Балістика й ракети на Дніпро дзвонять і тоді. Зовсім усе глушить кнопка «Замутити» вгорі. Якщо загроза ще триває, коли тиша скінчиться, подзвоню.</p>
@@ -201,6 +218,33 @@ function days(d){
     const w=x.to-x.from;for(const [a,b,s] of x.parts)g.append(sv('rect',{x:(a-x.from)/w*1440,width:Math.max(2,(b-a)/w*1440),height:10,fill:s===1?'#ff5a3c':s===0?'#7fb8a4':'#3a4448'}));
     l.append(h,g,el('span',x.text,'mut'));return l}));
 }
+/* Де ти живеш: місце або від телефона, або дотиком до мапи. Далі самі вибираємо райони поруч. */
+const LB=['berez','kalyn','yant','osin','pered','nezl','lb3','karav','samarivka','slob','pivn','kloch','don','pravda','inter','vuzol','amur','motor','ihren','prydn','smost','pidhor','dao','obuh'];
+let spot=null,rad=5,wide=false,nm={};
+const km=(a,b)=>Math.hypot((a[0]-b[0])*73.8,(a[1]-b[1])*111.3);
+function near(p,r){
+  const l=Object.keys(MAP.city.cells).map(i=>[i,km(p,MAP.pos[i])]).sort((a,b)=>a[1]-b[1]);
+  if(l[0][1]>6)return null;/* не в місті */
+  return{ids:[...l.filter((x,k)=>x[1]<=r||k<3).map(x=>x[0]),LB.includes(l[0][0])?'left':'right'],main:l[0][0]};
+}
+function where(){
+  const V=MAP.city,g=$('pm'),n=spot&&near(spot,rad),on=n?n.ids:[],add=(t,a,x)=>g.append(sv(t,a,x)),xy=p=>[(p[0]-V.b[0])*V.b[2],(V.b[1]-p[1])*V.b[3]];
+  g.replaceChildren();g.setAttribute('viewBox',`0 0 ${V.w} ${V.h}`);
+  for(const r in V.raions)add('path',{d:V.raions[r],class:'land'});
+  for(const i in V.cells)add('path',{d:V.cells[i],class:on.includes(i)?'hot':'land'});
+  add('path',{d:V.water,class:'wat'});for(const r in V.raions)add('path',{d:V.raions[r],class:'brd'});
+  for(const i of ['berez','tarom','obuh','pidhor','ihren','prydn','center','topol','aero','perem','amur','diivka','samarivka','cherv','bratske','kodak']){const p=xy(MAP.pos[i]);add('text',{x:Math.max(70,Math.min(930,p[0])),y:p[1]+10,class:on.includes(i)?'act':''},nm[i]||'')}
+  if(spot){const p=xy(spot);add('circle',{cx:p[0],cy:p[1],r:rad*V.b[3]/111.3,class:'home'});add('circle',{cx:p[0],cy:p[1],r:13,fill:'#fff',stroke:'#0c0f10','stroke-width':5})}
+  $('wr').hidden=!n;for(const b of document.querySelectorAll('[data-r]'))b.setAttribute('aria-pressed',+b.dataset.r===rad);
+  if(n)$('wt').textContent='Голосно дзвонитиму про: '+n.ids.map(i=>nm[i]).join(', ')+'. Не те місце? Торкнись мапи.';
+}
+function onmap(t){$('wp').hidden=false;$('wm').hidden=true;$('wl').disabled=false;if(t)$('wt').textContent=t;where()}
+function located(x,y,err){
+  if(!wide&&$('where').hidden)return;
+  spot=x==null?null:[x,y];
+  if(spot&&!near(spot,rad)){spot=null;err='far'}
+  onmap(spot?'':({denied:'Без дозволу теж можна.',off:'Геолокацію на телефоні вимкнено.',far:'Телефон показує місце поза Дніпром. Таке буває, коли глушать GPS.'}[err]||'Телефон не зміг визначити місце.')+' Торкнись мапи там, де живеш.');
+}
 let drawn='';
 /* soft: виклик за таймером. Якщо нічого не змінилось, сторінку не чіпаємо */
 function draw(soft){
@@ -226,6 +270,9 @@ function draw(soft){
   $('hd').setAttribute('aria-pressed',d.daily);$('hd').textContent=d.daily?'Щодня: увімкнено':'Щодня: вимкнено';
   since=run&&!lost&&o?d.since:0;$('tick').hidden=!since;$('tick').className=o&&o.active?'on':'';$('tickl').textContent=o&&o.active?'Тривога триває':'Без тривоги';tick();
   map(d,n,run,lost);days(d);
+  for(const p of d.places)nm[p.id]=p.name;$('where').hidden=!d.ask&&!wide;
+  $('rq').setAttribute('aria-pressed',d.restQuiet);$('rq').textContent=d.restQuiet?'Решта міста: без звуку':'Решта міста: звичайний звук';
+  $('rqt').textContent=d.restQuiet?'Дрон над чужим районом видно на екрані й у рядку стану, але він не дзвонить. Якщо пишуть просто «на Дніпро», без місця, подзвоню.':'Дрон над будь-яким районом міста дзвонить звичайним звуком.';
   $('start').hidden=run;$('stop').hidden=!run;
   $('fixn').hidden=d.notif;$('fixb').hidden=d.battery;$('fixv').hidden=d.volume>0;
   $('ev').replaceChildren(...d.events.map(e=>{const l=el('li',null,'l'+e.level+(e.old?' old':'')),b=el('div');
@@ -251,6 +298,14 @@ if(A){
   $('h1').onclick=()=>{A.hush(60);draw()};$('h2').onclick=()=>{A.hush(120);draw()};$('hx').onclick=()=>{A.hush(0);draw()};
   $('hd').onclick=()=>daily($('hd').getAttribute('aria-pressed')!=='true');
   for(const i of ['hf','ht'])$(i).onchange=()=>daily($('hd').getAttribute('aria-pressed')==='true');
+  const shut=()=>{A.asked();wide=false;spot=null;$('wp').hidden=true;$('wm').hidden=false;$('wl').disabled=false;$('wt').textContent='Голосно дзвонитиму тільки про твій район і сусідні. Решту міста показуватиму мовчки.';draw()};
+  $('wl').onclick=()=>{$('wl').disabled=true;$('wt').textContent='Шукаю, до 15 секунд…';A.locate()};
+  $('wm').onclick=()=>onmap(spot?'':'Торкнись мапи там, де живеш.');$('wx').onclick=shut;
+  $('pm').onclick=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('pm').getScreenCTM().inverse()),V=MAP.city,q=[p.x/V.b[2]+V.b[0],V.b[1]-p.y/V.b[3]];if(near(q,rad)){spot=q;where()}};
+  for(const b of document.querySelectorAll('[data-r]'))b.onclick=()=>{rad=+b.dataset.r;where()};
+  $('wo').onclick=()=>{const n=spot&&near(spot,rad);if(!n)return;A.mine(JSON.stringify(n.ids));A.rest(true);shut();$('restd').open=true};
+  $('again').onclick=()=>{wide=true;draw();onmap('Торкнись мапи там, де живеш.');$('where').scrollIntoView()};
+  $('rq').onclick=()=>{A.rest($('rq').getAttribute('aria-pressed')!=='true');draw()};
   $('mc').onclick=()=>{pick='city';draw()};$('mo').onclick=()=>{pick='oblast';draw()};
   setInterval(()=>draw(true),3000);setInterval(tick,1000);
 }

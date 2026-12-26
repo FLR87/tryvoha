@@ -252,7 +252,7 @@ final class Core {
             }
             if (!pvo && !away && TOWN.matcher(c).find() && obl.isEmpty()) town = true;
         }
-        if (near.size() > 1) near.remove("лівий берег");
+        if (near.size() > 1) { near.remove("лівий берег"); if (near.size() > 1) near.remove("правий берег"); }
         if (city.size() > 1) city.remove("Дніпро");
         if (town && city.isEmpty() && near.isEmpty()) { city.add("Дніпро"); e.spots.add("dnipro"); }
         if (e.spots.size() > 1) e.spots.remove("dnipro");
@@ -291,6 +291,17 @@ final class Core {
 
     /** top: найсерйозніше зараз. fast: балістика чи ракета, навіть якщо поруч кружляє дрон і top саме він. */
     static final class Now { int level, sources, total, fastSources; Event top, fast; }
+
+    /** Дрон над точно названим чужим районом. «На Дніпро» без місця сюди не входить: це може бути й до тебе. */
+    static boolean far(Event e) { return e.level == CITY && !e.fast() && !e.spots.isEmpty() && !e.spots.contains("dnipro"); }
+
+    /** Про що можна дзвонити, якщо решту міста людина попросила показувати мовчки. */
+    static List<Event> audible(List<Event> all, boolean restQuiet) {
+        if (!restQuiet) return all;
+        List<Event> out = new ArrayList<>();
+        for (Event e : all) if (!far(e)) out.add(e);
+        return out;
+    }
 
     static long ttl(Event e) { return (e.level == OBLAST ? 20 : e.fast() ? 12 : 10) * MIN; }
 

@@ -8,10 +8,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
@@ -75,6 +80,50 @@ public class MainActivity extends Activity {
     @Override protected void onStop() { web.pauseTimers(); super.onStop(); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 
+    // ---- Де людина. Питаємо один раз, приблизно, і координати нікуди не пишемо: сторінка вибирає райони й забуває їх. ----
+
+    private static final int WHERE = 2;
+
+    @Override public void onRequestPermissionsResult(int code, String[] names, int[] got) {
+        super.onRequestPermissionsResult(code, names, got);
+        if (code == WHERE) { if (got.length > 0 && got[0] == PackageManager.PERMISSION_GRANTED) find(); else located(null, "denied"); }
+    }
+
+    private void located(Location l, String err) {
+        if (!isDestroyed()) web.evaluateJavascript("located(" + (l == null ? "null,null" : l.getLongitude() + "," + l.getLatitude()) + ",'" + err + "')", null);
+    }
+
+    /** Спершу вишки й Wi-Fi: супутники в місті глушать і підміняють. */
+    @SuppressWarnings("deprecation")
+    private void find() {
+        LocationManager m = getSystemService(LocationManager.class);
+        String from = null;
+        for (String s : new String[]{"fused", "network"}) if (m.getAllProviders().contains(s) && m.isProviderEnabled(s)) from = s;
+        if (from == null) { located(null, "off"); return; }
+        final String p = from;
+        final boolean[] done = {false};
+        LocationListener l = new LocationListener() {
+            @Override public void onLocationChanged(Location x) { if (!done[0]) { done[0] = true; located(x, ""); } }
+            // До Android 11 ці три методи обовʼязкові.
+            @Override public void onStatusChanged(String s, int i, Bundle b) { }
+            @Override public void onProviderEnabled(String s) { }
+            @Override public void onProviderDisabled(String s) { }
+        };
+        try {
+            m.requestSingleUpdate(p, l, Looper.getMainLooper());
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (done[0]) return;
+                done[0] = true;
+                try {
+                    m.removeUpdates(l);
+                    Location x = m.getLastKnownLocation(p);
+                    boolean ok = x != null && System.currentTimeMillis() - x.getTime() < 60 * Core.MIN;
+                    located(ok ? x : null, ok ? "" : "none");
+                } catch (RuntimeException e) { located(null, "none"); }
+            }, 15_000);
+        } catch (RuntimeException e) { located(null, "none"); }
+    }
+
     private void open(Intent i) { try { startActivity(i); } catch (Exception ignored) { } }
 
     private final class Bridge {
@@ -104,6 +153,19 @@ public class MainActivity extends Activity {
             Engine.reset();
             Watch.kick();
         }
+
+        @JavascriptInterface public void locate() {
+            runOnUiThread(() -> {
+                if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) find();
+                else requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, WHERE);
+            });
+        }
+
+        /** Картку «Де ти живеш?» закрито: більше сама не вискакує. */
+        @JavascriptInterface public void asked() { Engine.prefs(c).edit().putBoolean("asked2", true).commit(); }
+
+        /** Решта міста: мовчки чи звичайним звуком. */
+        @JavascriptInterface public void rest(boolean quiet) { Engine.prefs(c).edit().putBoolean("restQuiet", quiet).commit(); Watch.kick(); }
 
         @JavascriptInterface public void mute(boolean on) { Engine.setMute(c, on); }
 
