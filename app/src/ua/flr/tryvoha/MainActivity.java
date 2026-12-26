@@ -93,6 +93,14 @@ public class MainActivity extends Activity {
         if (!isDestroyed()) web.evaluateJavascript("located(" + (l == null ? "null,null" : l.getLongitude() + "," + l.getLatitude()) + ",'" + err + "')", null);
     }
 
+    /** Останнє відоме місце, якщо йому менше години. */
+    private static Location known(LocationManager m, String p) {
+        try {
+            Location x = m.getLastKnownLocation(p);
+            return x != null && System.currentTimeMillis() - x.getTime() < 60 * Core.MIN ? x : null;
+        } catch (RuntimeException e) { return null; }
+    }
+
     /** Спершу вишки й Wi-Fi: супутники в місті глушать і підміняють. */
     @SuppressWarnings("deprecation")
     private void find() {
@@ -101,6 +109,8 @@ public class MainActivity extends Activity {
         for (String s : new String[]{"fused", "network"}) if (m.getAllProviders().contains(s) && m.isProviderEnabled(s)) from = s;
         if (from == null) { located(null, "off"); return; }
         final String p = from;
+        Location now = known(m, p);
+        if (now != null) { located(now, ""); return; } // телефон і так знає, де він: чекати нема чого
         final boolean[] done = {false};
         LocationListener l = new LocationListener() {
             @Override public void onLocationChanged(Location x) { if (!done[0]) { done[0] = true; located(x, ""); } }
@@ -116,9 +126,8 @@ public class MainActivity extends Activity {
                 done[0] = true;
                 try {
                     m.removeUpdates(l);
-                    Location x = m.getLastKnownLocation(p);
-                    boolean ok = x != null && System.currentTimeMillis() - x.getTime() < 60 * Core.MIN;
-                    located(ok ? x : null, ok ? "" : "none");
+                    Location x = known(m, p);
+                    located(x, x == null ? "none" : "");
                 } catch (RuntimeException e) { located(null, "none"); }
             }, 15_000);
         } catch (RuntimeException e) { located(null, "none"); }
