@@ -186,6 +186,18 @@ public class Check {
         Core.Post q = new Core.Post(); q.text = "мопед на калинову"; q.at = T;
         is("вимкнене місце", Core.parse(M, q, new HashSet<>()).level, 2);
 
+        // Решта міста мовчки: чужий район не дзвонить, «на Дніпро», свій район і балістика дзвонять
+        List<Core.Event> rq = new ArrayList<>(Arrays.asList(ev(M, "Мопед на Перемогу", T)));
+        is("чужий район", new Core.Bell().ring(Core.now(Core.audible(rq, true), T, 0), T), 0);
+        is("чужий район зі звуком", new Core.Bell().ring(Core.now(Core.audible(rq, false), T, 0), T), 2);
+        rq.add(ev(P, "🏍 Реактивний БпЛА курсом на Дніпро.", T - 30_000));
+        is("на місто загалом", new Core.Bell().ring(Core.now(Core.audible(rq, true), T, 0), T), 2);
+        rq.add(ev(M, "мопед на калинову", T - 60_000));
+        is("свій район", new Core.Bell().ring(Core.now(Core.audible(rq, true), T, 0), T), 3);
+        is("балістика", new Core.Bell().ring(Core.now(Core.audible(Arrays.asList(ev(M, "❗️ на Дніпро балістика !!", T)), true), T, 0), T), 3);
+        Core.Post rp = new Core.Post(); rp.at = T; rp.text = "Мопед на Перемогу, правий берег";
+        is("правий берег", Core.parse(M, rp, new HashSet<>(Arrays.asList("perem", "right"))).where, "Перемога");
+
         // Відбій: дві спокійні відповіді, між ними хоча б 25 секунд
         Core.Clear k = new Core.Clear();
         is("перша спокійна", k.calm(T), false);

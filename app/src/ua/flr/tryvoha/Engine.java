@@ -284,7 +284,9 @@ final class Engine {
         boolean mute = mute(c, now) > 0, quiet = mute || hush(c, now) > 0;
         bell.mute = mute;
         bell.hush = quiet;
-        int ring = bell.ring(cur, now);
+        // Екран показує все, а дзвонимо тільки про те, що стосується людини.
+        Core.Now call = Core.now(Core.audible(new ArrayList<>(events.values()), p.getBoolean("restQuiet", false)), now, p.getLong("clear", 0));
+        int ring = bell.ring(call, now);
         boolean held = p.getBoolean("held", false), heldFast = p.getBoolean("heldFast", false), redNow = red && !wasRed;
         if (ring > 0) {
             Core.Event e = bell.hit;
@@ -293,10 +295,10 @@ final class Engine {
             // Поки було замучено, прилетіла загроза балістики, і вона ще триває.
             bell.rang = now;
             show(c, cur.fast.level == Core.NEAR ? LOUD : CITY, title(cur.fast), "Звук знову ввімкнено, загроза триває. " + cap(Core.times(cur.fastSources)) + ", останній пост о " + hm(cur.fast.at), cur.fast.at);
-        } else if (!bell.hush && held && cur.top != null && !cur.top.fast() && cur.level >= Core.CITY) {
+        } else if (!bell.hush && held && call.top != null && !call.top.fast() && call.level >= Core.CITY) {
             // Тиха година скінчилась, а загроза ні: тепер дзвонимо.
             bell.rang = now;
-            show(c, cur.level == Core.NEAR ? LOUD : CITY, title(cur.top), "Тиша скінчилась, загроза триває. " + cap(Core.who(cur)) + ", останній пост о " + hm(cur.top.at), cur.top.at);
+            show(c, call.level == Core.NEAR ? LOUD : CITY, title(call.top), "Тиша скінчилась, загроза триває. " + cap(Core.who(call)) + ", останній пост о " + hm(call.top.at), call.top.at);
         } else if (!bell.hush && (redNow || held && red)) {
             bell.rang = now;
             show(c, CITY, "Червоний рівень у Дніпровському районі", "Офіційно." + (cur.top == null ? "" : " У каналах: " + title(cur.top) + "."), now);
@@ -305,7 +307,7 @@ final class Engine {
             if (bell.heldFast != null) heldFast = true;
             if (bell.held != null || redNow) held = true;
             Core.Event e = bell.heldFast != null ? bell.heldFast : bell.held;
-            show(c, HELD, e == null ? "Червоний рівень у Дніпровському районі" : title(e), (e == null ? "Офіційно" : cap(e == bell.heldFast ? Core.times(cur.fastSources) : Core.who(cur)) + ", останній пост о " + hm(e.at))
+            show(c, HELD, e == null ? "Червоний рівень у Дніпровському районі" : title(e), (e == null ? "Офіційно" : cap(e == bell.heldFast ? Core.times(call.fastSources) : Core.who(call)) + ", останній пост о " + hm(e.at))
                     + (mute ? "." : ". Тиха година до " + hm(hush(c, now)) + "."), e == null ? now : e.at);
         } else if (!bell.hush && (held || heldFast)) { held = false; c.getSystemService(NotificationManager.class).cancel(HELD); }
         if (!mute) heldFast = false;
@@ -482,7 +484,7 @@ final class Engine {
     static synchronized JSONObject json(Context c) throws Exception {
         long now = System.currentTimeMillis(), clear = prefs(c).getLong("clear", 0);
         JSONObject j = new JSONObject().put("now", now).put("checked", checked).put("running", started > 0)
-                .put("enabled", enabled(c)).put("lost", started == 0 ? "" : lost(now)).put("level", cur.level).put("nap", Watch.nap(c)).put("token", !token(c).isEmpty());
+                .put("enabled", enabled(c)).put("lost", started == 0 ? "" : lost(now)).put("level", cur.level).put("nap", Watch.nap(c)).put("ask", !prefs(c).getBoolean("asked2", false)).put("restQuiet", prefs(c).getBoolean("restQuiet", false)).put("token", !token(c).isEmpty());
         if (cur.top != null) j.put("title", title(cur.top)).put("also", also()).put("sources", Core.who(cur)).put("at", cur.top.at);
         Official o = merged();
         if (o != null) j.put("official", new JSONObject().put("active", o.active).put("level", o.level).put("since", o.since));

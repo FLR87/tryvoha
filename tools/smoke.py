@@ -37,7 +37,7 @@ def setup(apk, online=True):
     u = sh('stat -c %u /data/data/' + P).strip()
     d = '/data/data/%s/shared_prefs' % P
     sh("mkdir -p %s; echo '<map><boolean name=\"enabled\" value=\"true\" /></map>' > %s/tryvoha.xml; chown -R %s:%s %s; chmod 771 %s; chmod 660 %s/tryvoha.xml; restorecon -R %s" % (d, d, u, u, d, d, d, d))
-    sh('logcat -c'); sh('am start -W -n %s/.MainActivity' % P); time.sleep(30)
+    sh('logcat -c'); sh('am start -W -n %s/.MainActivity' % P); time.sleep(14)
     return u
 def net(u):
     r = sh('iptables -vxnL OUTPUT'); s = [int(l.split()[0]) for l in r.splitlines() if 'owner UID match ' + u in l]
@@ -53,24 +53,16 @@ def tap(text, tries=1):
     return False
 
 adb('root'); time.sleep(5); sh('settings put global auto_time_zone 0; cmd alarm set-timezone Europe/Kiev')
-def compare(name, apk):
-    u = setup(apk); shot(name)
-    for r in ('', '--syn'): sh('iptables -I OUTPUT -p tcp %s -m owner --uid-owner %s -j ACCEPT' % (r, u))
-    sh('input keyevent HOME'); time.sleep(5); sh('iptables -Z OUTPUT')
-    c, t, w = cpu(), time.time(), []
-    while time.time() - t < 180: w.append(held()); time.sleep(3)
-    t = time.time() - t; k = net(u)
-    say('%s, згорнуто %d с: процесор %.1f с, пакетів %s, не спав %d%% проб' % (name, t, cpu() - c, k, 100 * sum(w) / len(w)))
-    [sh('iptables -D OUTPUT -p tcp %s -m owner --uid-owner %s -j ACCEPT' % (r, u)) for r in ('', '--syn')]
-    say(notif()); say(re.findall(r'name="(?:offOn|offRed|napBan|napLate)"[^/]*', prefs()))
-    say(sh("logcat -d | grep -E 'FATAL|AndroidRuntime|tryvoha *:|Throttl' | grep -v '\tat ' | tail -15"))
-compare('v19', 'o19.apk'); compare('v110', 'app/out/tryvoha.apk')
-
 say('--- кнопки')
-u = setup('app/out/tryvoha.apk'); shot('app')
-def shade(on): sh('cmd statusbar ' + ('expand-notifications' if on else 'collapse')); time.sleep(3)
-def state(t): say(t, re.findall(r'name="(?:mute|hush)"[^/]*', prefs()), notif())
-state('до'); shade(1); sh('input tap 325 1087'); time.sleep(4); shot('muted'); state('після «Замутити» у шторці'); shade(0)
-shot('appmuted'); shade(1); sh('input tap 325 1087'); time.sleep(4); shot('unmuted'); state('після другого дотику'); shade(0)
-sh('input keyevent HOME'); time.sleep(3); sh('am start -n %s/.MainActivity' % P); time.sleep(5); shot('back')
+u = setup('app/out/tryvoha.apk')
+def shade(on): sh('cmd statusbar ' + ('expand-notifications' if on else 'collapse')); time.sleep(2)
+def state(t): say(t, re.findall(r'name="(?:mute|asked2|restQuiet)"[^/]*', prefs()), notif())
+state('до'); shade(1); sh('input tap 325 1087'); time.sleep(2); shot('1'); state('після «Замутити» у шторці')
+sh('input tap 325 1087'); time.sleep(2); shot('2'); state('після другого дотику'); shade(0)
+sh('settings put secure location_mode 3; appops set com.android.shell android:mock_location allow; pm grant %s android.permission.ACCESS_COARSE_LOCATION' % P)
+say(sh('cmd location providers add-test-provider network; cmd location providers set-test-provider-enabled network true; echo ok 2>&1').strip())
+say('«Визначити за телефоном»:', tap('Визначити за телефоном', 3))
+for _ in range(9): sh('cmd location providers set-test-provider-location network --location 48.425,35.077 --accuracy 100'); time.sleep(1.5)
+shot('3'); say('«Так, це мій район»:', tap('Так, це мій район', 4)); time.sleep(2); shot('4')
+x = prefs(); state('після вибору'); say(re.findall(r'<string>(\w+)</string>', x))
 say('процес живий:', bool(sh('pidof ' + P).strip())); say(sh("logcat -d | grep -E 'FATAL EXCEPTION|tryvoha *:.*джерело|chromium.*(ERROR|CONSOLE)' | tail"))
